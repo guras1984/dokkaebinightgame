@@ -114,7 +114,7 @@ export class Cloud {
   // ---------- the panel ----------
   paint() {
     const chip = $('cloud-btn');
-    if (chip) { chip.hidden = !this.clientId && !this.dev; chip.textContent = this.token ? '✅ 로그인됨' : '🔑 로그인'; chip.classList.toggle('on', !!this.token); }
+    if (chip) { chip.hidden = !this.clientId && !this.dev; chip.innerHTML = this.token ? '<span class="ic">✅</span>로그인됨' : '<span class="ic">🔑</span>로그인'; chip.classList.toggle('on', !!this.token); }
     const scr = $('cloud-screen');
     if (!scr || scr.hidden) return;
     $('cloud-out').hidden = !!this.token;

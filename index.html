@@ -104,19 +104,21 @@
           <span id="inapp-desc">여기서는 설치가 안 돼요. 폰의 기본 브라우저(삼성 인터넷·크롬·사파리)로 열어 주세요</span>
           <button id="inapp-btn" class="primary">🌐 기본 브라우저로 열기</button>
         </div>
-        <button id="continue-btn" class="primary" hidden>이어하기</button>
-        <button id="start-btn" class="primary">시작하기</button>
-        <button id="together-btn" class="together">👫 같이 하기</button>
-        <button id="new-link" class="text-link" hidden>처음부터 새로 하기</button>
+        <button id="continue-btn" class="primary big" hidden>이어하기</button>
+        <button id="start-btn" class="primary big">시작하기</button>
+        <button id="together-btn" class="together big">👫 같이 하기</button>
         <div class="title-row">
-          <button class="chip-btn" data-meta="dex">📖 도감</button>
-          <button class="chip-btn" data-meta="ach">🏆 업적</button>
-          <button class="chip-btn" data-meta="outfit">👘 옷</button>
-          <button id="cloud-btn" class="chip-btn" hidden>🔑 로그인</button>
+          <button class="chip-btn icon-chip" data-meta="dex"><span class="ic">📖</span>도감</button>
+          <button class="chip-btn icon-chip" data-meta="ach"><span class="ic">🏆</span>업적</button>
+          <button class="chip-btn icon-chip" data-meta="outfit"><span class="ic">👘</span>옷</button>
+          <button id="cloud-btn" class="chip-btn icon-chip" hidden><span class="ic">🔑</span>로그인</button>
         </div>
-        <button id="install-btn" class="install" hidden>📲 홈 화면에 설치</button>
         <p class="best" id="best"></p>
-        <a id="home-link" class="home-link" href="../" hidden>← 뚝 게임 목록</a>
+        <div class="title-links">
+          <button id="new-link" class="text-link" hidden>처음부터</button>
+          <button id="install-btn" class="text-link" hidden>홈 화면에 설치</button>
+          <a id="home-link" class="text-link" href="../" hidden>게임 목록</a>
+        </div>
       </div>
     </section>
 
