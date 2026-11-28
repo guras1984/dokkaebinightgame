@@ -7,7 +7,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "site": "vite build && node scripts/build-site.mjs",
-    "deploy": "npm run site && npx wrangler pages deploy site --project-name ttuk --branch main --commit-dirty=true"
+    "deploy": "npm run site && cd pages && npx --prefix ../server wrangler pages deploy --branch main --commit-dirty=true"
   },
   "keywords": [],
   "author": "",

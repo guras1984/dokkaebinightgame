@@ -1,0 +1,13 @@
+# ttuk.pages.dev — the portal + games (site/) and small server functions (functions/) for login and cloud saves
+name = "ttuk"
+pages_build_output_dir = "site"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Google "Sign in with Google" client ID (public value). Empty = the login button stays hidden.
+GOOGLE_CLIENT_ID = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ttuk-saves"
+database_id = "a3686619-f933-4b9f-9dc9-703ce3f25095"

@@ -19,6 +19,7 @@ import { Dog } from './pet.js';
 import { setupInstall } from './install.js';
 import { Net, listRooms, createRoom, myNick, setNick, randomNick, EMOTES, SERVER as SERVER_URL, roomName } from './net.js';
 import { Friends, team } from './together.js';
+import { Cloud } from './cloud.js';
 import { Fox } from './beasts.js';
 import { difficulty } from './config.js';
 import { PROLOGUE, campLine } from './story.js';
@@ -88,6 +89,13 @@ scene.add(pearl);
 const monsters = new Monsters(scene, effects);
 const daynight = new DayNight(scene, renderer);
 const hud = new Hud(input);
+// ☁️ 저장 지키기 (optional Google login, solo progress copied to the cloud)
+const cloud = new Cloud({ toast: (t, d) => hud.toast(t, d) });
+$('cloud-btn').onclick = () => cloud.open();
+$('cloud-close').onclick = () => cloud.close();
+$('cloud-logout').onclick = () => cloud.logout();
+$('cloud-screen').addEventListener('pointerdown', (e) => { if (e.target.id === 'cloud-screen' && $('cloud-ask').hidden) cloud.close(); });
+cloud.init();
 
 // expanding gold ring for the talisman blast
 const blast = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: 0xffd65a, transparent: true, opacity: 0, depthWrite: false }));
@@ -164,6 +172,7 @@ function readSave() {
 }
 function saveGame() {
   if (mp) return;   // together always starts fresh from day 1; only solo play is saved
+  setTimeout(() => cloud.changed(), 0);
   store.set(SAVE_KEY, JSON.stringify({
     v: 1, day, mode, t: +daynight.time.toFixed(1), pos: [+player.pos.x.toFixed(2), +player.pos.z.toFixed(2)], seed: world.seed, explored: minimap.serialize(), inv: player.inv, ironAxe: player.ironAxe, axeLevel: player.axeLevel, armor: player.armor, hp: Math.round(player.hp),
     villagers: village.inCamp.map((p) => p.def.id), level: player.level, xp: player.xp, perks: player.perks || [], pearls: player.pearls || 0, dog: dog.tamed, weapons: player.weapons, wlv: player.wlv, weapon: player.weapon, sandals: !!player.sandals, rod: !!player.rod,
@@ -965,7 +974,7 @@ if (params.get('nopause') !== '1') {
 }
 // leaving or hiding the app always saves (even in test mode)
 for (const ev of ['visibilitychange', 'pagehide']) {
-  addEventListener(ev, () => { if ((document.hidden || ev === 'pagehide') && ['playing', 'paused'].includes(state)) saveGame(); });
+  addEventListener(ev, () => { if ((document.hidden || ev === 'pagehide') && ['playing', 'paused'].includes(state)) { saveGame(); cloud.flush(); } });
 }
 if (params.get('tune') === '1') buildTunePanel();
 

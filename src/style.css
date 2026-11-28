@@ -629,3 +629,11 @@ html, body {
 .mp-form .room-name { display: flex; align-items: center; gap: 6px; font-size: 15px; color: var(--gold, #ffd27a); }
 .home-link { display: block; margin-top: 10px; text-align: center; font-size: 13px; color: var(--ink-dim); text-decoration: none; }
 .home-link[hidden] { display: none; }
+
+/* ☁️ 저장 지키기 */
+.cloud-chip { display: block; margin: 10px auto 0; }
+.cloud-chip.on { border-color: rgba(143, 224, 138, .6); color: #c8f5c4; }
+.cloud-panel p { font-size: 14px; line-height: 1.6; }
+.cloud-google { display: grid; place-items: center; min-height: 48px; margin: 12px 0; }
+.cloud-panel #cloud-ask button small { display: block; font-size: 12px; opacity: .8; margin-top: 2px; }
+.primary-link { color: #ffd27a; font-weight: 900; }

@@ -7,3 +7,6 @@ ios/App/App/public
 server/.wrangler
 server/node_modules
 site
+pages/site
+pages/.wrangler
+pages/.dev.vars
