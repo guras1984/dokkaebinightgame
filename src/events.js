@@ -10,10 +10,12 @@ export const NIGHTS = {
   rain:      { name: '비 오는 밤', desc: '모닥불이 빨리 꺼진다' },
   boss:      { name: '대장의 밤', desc: '도깨비 대장이 온다' },
   horde:     { name: '백귀야행', desc: '온갖 요괴가 줄지어 모닥불로 몰려온다' },
+  siege:     { name: '공성의 밤', desc: '도깨비 대군이 성을 부수러 온다' },
 };
 
 export function pickNight(day, rand = Math.random) {
   if (day % rules.bossEvery === 0) return 'boss';
+  if (day % rules.siegeEvery === 0) return 'siege';
   if (day % 3 === 0) return 'horde';
   if (day >= 2 && rand() < 0.55) return ['bloodmoon', 'fog', 'rain'][Math.floor(rand() * 3)];
   return 'normal';
@@ -86,5 +88,62 @@ export class Rain {
       this.mesh.setMatrixAt(i, this.m);
     }
     this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/** 공성의 밤: three waves of 통나무 도깨비 (smash walls), 돌 던지는 도깨비 (rocks from afar) and escorts,
+ *  coming from two or three sides. They want the buildings; hold them off and the night pays well. */
+export class Siege {
+  constructor() { this.reset(); }
+  reset() { this.active = false; this.wave = 0; this.waves = 3; this.t = 0; this.phase = 'idle'; this.done = false; this.queue = []; }
+
+  start(day) {
+    this.active = true; this.done = false; this.wave = 1; this.phase = 'wave'; this.t = 0;
+    this.day = day;
+    this.fill();
+  }
+
+  fill() {
+    const a0 = Math.random() * Math.PI * 2;
+    const sides = this.wave >= 2 ? 3 : 2;
+    this.dirs = Array.from({ length: sides }, (_, i) => a0 + (i * Math.PI * 2) / sides + (Math.random() - 0.5) * 0.5);
+    const extra = Math.floor(this.day / 14);
+    const w = this.wave;
+    const q = [];
+    for (let i = 0; i < 1 + w + extra; i++) q.push('ram');
+    for (let i = 0; i < (w - 1) * 2 + extra; i++) q.push('thrower');
+    for (let i = 0; i < 1 + w; i++) q.push('dokkaebi');
+    if (w === 3) q.push('elite');
+    this.queue = q.sort(() => Math.random() - 0.5);
+    this.spawnT = 0;
+  }
+
+  /** dawn came while they were still attacking: the castle held — that counts */
+  survived() { if (!this.active) return false; this.active = false; this.done = true; this.phase = 'idle'; return true; }
+
+  /** returns 'waveEnd' | 'nextWave' | 'won' when something happens */
+  update(dt, { monsters, ctx, day }) {
+    if (!this.active) return null;
+    this.t += dt;
+    if (this.phase === 'wave') {
+      this.spawnT -= dt;
+      if (this.queue.length && this.spawnT <= 0) {
+        this.spawnT = 0.45;
+        const type = this.queue.pop();
+        const a = this.dirs[this.queue.length % this.dirs.length] + (Math.random() - 0.5) * 0.4;
+        const r = INNER + 2 + Math.random() * 3;
+        monsters.spawnAt(ctx, day, type, Math.sin(a) * r, Math.cos(a) * r, { siege: true, horde: type === 'dokkaebi' });
+      }
+      const alive = monsters.alive.filter((m) => m.siege).length;
+      if (!this.queue.length && alive === 0) {
+        if (this.wave >= this.waves) { this.active = false; this.phase = 'idle'; this.done = true; return 'won'; }
+        this.phase = 'break'; this.t = 0;
+        return 'waveEnd';
+      }
+    } else if (this.phase === 'break' && this.t > 3) {
+      this.wave += 1; this.phase = 'wave'; this.t = 0; this.fill();
+      return 'nextWave';
+    }
+    return null;
   }
 }

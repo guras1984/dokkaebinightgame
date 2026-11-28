@@ -27,9 +27,20 @@ class Dokkaebi {
     this.type = type;
     this.T = T;
     const boss = type === 'boss';
-    const skin = boss ? 0x7a1414 : type === 'elite' ? 0x4a2a6a : SKINS[variant % 3];
+    const skin = boss ? 0x7a1414 : type === 'elite' ? 0x4a2a6a : type === 'ram' ? 0x6b4a2a : type === 'thrower' ? 0x4a5a6a : SKINS[variant % 3];
     this.rig = buildCharacter({ kind: 'dokkaebi', skin, top: boss ? 0x2a1f3d : skin, pants: type === 'elite' ? 0xe0524f : boss ? 0xf1c24b : 0xf2b632, hair: boss ? 0xf1c24b : 0x1d1b2e });
     this.rig.root.scale.setScalar(0.01);
+    if (type === 'ram') {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 1.9, 8), new THREE.MeshLambertMaterial({ color: 0x8a5a2b, flatShading: true }));
+      log.rotation.x = Math.PI / 2; log.position.set(0, 1.0, 0.55); log.castShadow = true;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.14, 8), new THREE.MeshLambertMaterial({ color: 0x5a3a1c, flatShading: true }));
+      cap.rotation.x = Math.PI / 2; cap.position.set(0, 1.0, 1.5);
+      this.rig.root.add(log, cap);
+    } else if (type === 'thrower') {
+      this.rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), new THREE.MeshLambertMaterial({ color: 0x8f8c86, flatShading: true }));
+      this.rock.position.set(0, 2.25, 0.1); this.rock.castShadow = true;
+      this.rig.root.add(this.rock);
+    }
     scene.add(this.rig.root);
     this.scene = scene;
     this.pos = this.rig.root.position;
@@ -62,10 +73,10 @@ class Dokkaebi {
     this.hurtShow = 3;
     flash(this.rig, 1);
     const dx = this.pos.x - fromX, dz = this.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
-    const kb = (this.type === 'boss' ? 0.8 : this.type === 'elite' ? 4 : 9) * kbMul;
+    const kb = (this.type === 'boss' ? 0.8 : this.type === 'ram' ? 1.5 : this.type === 'elite' ? 4 : 9) * kbMul;
     this.knock.set((dx / d) * kb, 0, (dz / d) * kb);
     // big ones shrug off the interrupt unless the hit is strong
-    if (this.state === 'windup' && this.type !== 'boss' && (this.type !== 'elite' || dmg >= 25)) { this.state = 'recover'; this.t = 0; }
+    if (this.state === 'windup' && this.type !== 'boss' && this.type !== 'ram' && (this.type !== 'elite' || dmg >= 25)) { this.state = 'recover'; this.t = 0; }
     if (this.hp <= 0) { this.state = 'dying'; this.t = 0; return true; }
     return false;
   }
@@ -80,6 +91,20 @@ class Dokkaebi {
   }
 
   dispose() { this.scene.remove(this.rig.root); this.scene.remove(this.warn); if (this.bar) this.scene.remove(this.bar); }
+
+  /** 공성: the building to go for — nearest one (walls and gates first), the campfire if there are none */
+  siegeTarget(ctx) {
+    let best = null, bd = 1e9;
+    for (const st of ctx.structs || []) {
+      if (st.hp <= 0) continue;
+      const w = st.kind === 'gate' || st.kind === 'wall' ? 0.7 : st.kind === 'fence' ? 0.85 : 1;
+      const d = Math.hypot(st.x - this.pos.x, st.z - this.pos.z) * w;
+      if (d < bd) { bd = d; best = st; }
+    }
+    if (best) return best;
+    const f = ctx.world.fire;
+    return { x: f.x, z: f.z, colR: 1.0, isFire: true };
+  }
 
   update(dt, ctx) {
     this.time += dt;
@@ -113,9 +138,33 @@ class Dokkaebi {
       const safe = zoneAt(zones, player.pos);
       let goal = null;
 
+      // 폭죽: scared monsters run away from the bang for a moment
+      this.fearT = Math.max(0, (this.fearT || 0) - dt);
+      if (this.fearT > 0 && this.fearFrom && (this.state === 'chase' || this.state === 'windup')) {
+        this.state = 'chase'; this.targetStruct = null;
+        const ax = this.pos.x - this.fearFrom.x, az = this.pos.z - this.fearFrom.z, ad = Math.hypot(ax, az) || 1;
+        goal = new THREE.Vector3(this.pos.x + (ax / ad) * 4, 0, this.pos.z + (az / ad) * 4);
+      } else if ((this.type === 'ram' || this.type === 'thrower') && this.state === 'chase') {
+        // 공성: pick the nearest building (the fire if none), the ram smashes it, the thrower lobs rocks from afar
+        const tgt = this.siegeTarget(ctx);
+        const tx = tgt.x - this.pos.x, tz = tgt.z - this.pos.z, td = Math.hypot(tx, tz);
+        if (this.type === 'ram') {
+          const reachS = (tgt.colR || 1.9) + 0.9 + this.radius;
+          goal = tgt;
+          if (td < reachS) { this.state = 'windup'; this.t = 0; event = 'windup'; this.facing = Math.atan2(tx, tz); this.ramTarget = tgt; }
+        } else {
+          const want = 6.5;
+          goal = td > want + 1 ? tgt : td < want - 1.5 ? new THREE.Vector3(this.pos.x - (tx / td) * 2, 0, this.pos.z - (tz / td) * 2) : null;
+          if (td < want + 1.5 && (this.throwCD = Math.max(0, (this.throwCD || 0) - dt)) <= 0) {
+            this.state = 'windup'; this.t = 0; event = 'windup';
+            this.throwAt = { x: tgt.x + (Math.random() - 0.5) * 0.6, z: tgt.z + (Math.random() - 0.5) * 0.6, st: tgt.isFire ? null : tgt, fire: !!tgt.isFire };
+          }
+        }
+      }
       const leashed = this.home && Math.hypot(player.pos.x - this.home.x, player.pos.z - this.home.z) > this.home.r;
       this.breakCD = Math.max(0, (this.breakCD || 0) - dt);
-      if (this.state === 'chase' && !leashed && dist > T.reach && this.breakCD <= 0 && ctx.structs) {
+      const special = this.fearT > 0 || this.type === 'ram' || this.type === 'thrower';
+      if (!special && this.state === 'chase' && !leashed && dist > T.reach && this.breakCD <= 0 && ctx.structs) {
         // a building in the way (or the one it is waiting next to) gets smashed
         for (const st of ctx.structs) {
           const reachS = (st.zoneR ? st.zoneR + 0.6 : st.colR + 0.9) + this.radius;
@@ -126,7 +175,9 @@ class Dokkaebi {
           }
         }
       }
-      if (this.state === 'chase' && this.horde) {
+      if (special && this.state === 'chase') {
+        // goal already chosen above
+      } else if (this.state === 'chase' && this.horde) {
         // 백귀야행: march on the campfire; fight the player only if they stand in the way
         const fdx = ctx.world.fire.x - this.pos.x, fdz = ctx.world.fire.z - this.pos.z, fd = Math.hypot(fdx, fdz);
         if (dist < 3.5 && !player.dead) {
@@ -151,6 +202,31 @@ class Dokkaebi {
         } else {
           goal = player.pos;
           if (dist < T.reach && !player.dead) { this.state = 'windup'; this.t = 0; event = 'windup'; }
+        }
+      } else if (this.state === 'windup' && (this.type === 'ram' || this.type === 'thrower')) {
+        windup = this.t / T.windup;
+        const tg = this.type === 'ram' ? this.ramTarget : this.throwAt;
+        if (tg) {
+          this.facing += angDiff(this.facing, Math.atan2(tg.x - this.pos.x, tg.z - this.pos.z)) * Math.min(1, dt * 5);
+          // where it will land / hit
+          this.warn.position.x = this.type === 'ram' ? this.pos.x + Math.sin(this.facing) * 1.6 : tg.x;
+          this.warn.position.z = this.type === 'ram' ? this.pos.z + Math.cos(this.facing) * 1.6 : tg.z;
+          this.warn.scale.setScalar(this.type === 'ram' ? 1.1 : 1.4);
+          this.warn.material.opacity = 0.25 + windup * 0.55;
+        }
+        if (this.type === 'thrower' && this.rock) this.rock.position.y = 2.25 + windup * 0.4;
+        if (this.t >= T.windup) {
+          this.state = 'recover'; this.t = 0;
+          if (this.type === 'ram' && this.ramTarget) {
+            if (this.ramTarget.isFire) event = 'hitFire';
+            else { event = 'hitStruct'; this.hitTarget = this.ramTarget; this.dmgStruct = T.structDmg; }
+            this.knock.set(-Math.sin(this.facing) * 3, 0, -Math.cos(this.facing) * 3);   // bounces back off the wall
+            effects.spawn(this.pos.x + Math.sin(this.facing) * 1.5, 0.8, this.pos.z + Math.cos(this.facing) * 1.5, 0xc98a4d, { n: 10, speed: 3, up: 3, life: 0.5, size: 0.12 });
+          } else if (this.type === 'thrower' && this.throwAt) {
+            event = 'throw'; this.thrown = this.throwAt; this.throwCD = 2.2;
+            if (this.rock) this.rock.position.y = 2.25;
+          }
+          this.ramTarget = null; this.throwAt = null;
         }
       } else if (this.state === 'windup') {
         windup = this.t / T.windup;
@@ -190,8 +266,9 @@ class Dokkaebi {
       if (goal) {
         const gx = goal.x - this.pos.x, gz = goal.z - this.pos.z, gd = Math.hypot(gx, gz);
         this.slowT = Math.max(0, (this.slowT || 0) - dt);
-        const inSlow = ctx.slowZones && ctx.slowZones.some((z) => Math.hypot(this.pos.x - z.x, this.pos.z - z.z) < z.r);
-        const sp = T.speed * this.speedMul * (gd < 0.4 ? 0 : 1) * (inSlow || this.slowT > 0 ? 0.55 : 1);
+        let slowMul = this.slowT > 0 ? 0.55 : 1;
+        if (ctx.slowZones) for (const z of ctx.slowZones) if (Math.hypot(this.pos.x - z.x, this.pos.z - z.z) < z.r) slowMul = Math.min(slowMul, z.mul || 0.55);
+        const sp = T.speed * this.speedMul * (gd < 0.4 ? 0 : 1) * slowMul * (this.fearT > 0 ? 1.3 : 1);
         this.vel.lerp(new THREE.Vector3((gx / (gd || 1)) * sp, 0, (gz / (gd || 1)) * sp), Math.min(1, dt * 6));
         if (gd > 0.3) this.facing += angDiff(this.facing, Math.atan2(gx, gz)) * Math.min(1, dt * 8);
         else this.facing += angDiff(this.facing, Math.atan2(dx, dz)) * Math.min(1, dt * 4);
@@ -204,7 +281,7 @@ class Dokkaebi {
       this.knock.multiplyScalar(Math.pow(0.003, dt));
 
       // the light burns: push out of every safe circle (the 백귀야행 pushes straight through)
-      if (!this.horde) pushOut(zones, this.pos, 0.4 + this.radius * 0.5);
+      if (!this.horde && this.type !== 'ram') pushOut(zones, this.pos, 0.4 + this.radius * 0.5);
       world.resolve(this.pos, this.radius);
       speedRatio = Math.min(1, Math.hypot(this.pos.x - before.x, this.pos.z - before.z) / dt / 4);
     }

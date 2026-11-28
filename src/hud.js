@@ -10,7 +10,7 @@ const ACTION_ICON = { '베기': '🪓', '장작 넣기': '🔥', '열기': '📦
 const ACTION_KIND = { '장작 넣기': 'fire', '물 마시기': 'water', '낚시': 'water', '낚시 중': 'water', '말 걸기': 'talk', '구하기': 'gold', '열기': 'gold', '따기': 'gold', '고치기': 'build', '강화': 'build', '먹이 주기': 'gold', '살리기': 'gold' };
 // card / slot pictures (emoji draw nicely on phones)
 export const EMOJI = {
-  'w-spear': '🔱', 'w-axe1': '🪓', 'w-axe2': '🪓', 'w-sword': '🗡️', 'w-mace': '🔨', 'w-bow': '🏹', 'w-club': '🏏', arrow: '➶',
+  'w-spear': '🔱', 'w-axe1': '🪓', 'w-axe2': '🪓', 'w-sword': '🗡️', 'w-mace': '🔨', 'w-bow': '🏹', 'w-club': '🏏', arrow: '➶', firetower: '🔥', cannon: '💣', tar: '🫗', cracker: '🧨',
   armor: '🦺', sandals: '👡', rod: '🎣', torch: '🔥', charm: '📜', fence: '🪵', trap: '📌', jangseung: '🗿',
   lantern: '🏮', well: '🪣', hut: '🛖', tower: '🪨', wall: '🧱', gate: '⛩️', watch: '🗼', meat: '🍖', skewer: '🍢', fishc: '🐟', herb: '🌿', fireup: '🔥',
   fish: '🐠', berry: '🍓', rawmeat: '🥩',
@@ -42,7 +42,7 @@ export class Hud {
       const b = document.createElement('button');
       b.className = 'item-btn';
       b.dataset.kind = id;
-      const pic = ['skewer', 'fish', 'fishc', 'jangseung', 'trap', 'hut', 'tower', 'wall', 'gate', 'watch'].includes(id) ? `<span class="emoji-icon">${EMOJI[id]}</span>` : `<span class="item-icon ${id}"></span>`;
+      const pic = ['skewer', 'fish', 'fishc', 'jangseung', 'trap', 'hut', 'tower', 'wall', 'gate', 'watch', 'firetower', 'cannon', 'tar', 'cracker'].includes(id) ? `<span class="emoji-icon">${EMOJI[id]}</span>` : `<span class="item-icon ${id}"></span>`;
       b.innerHTML = `${pic}<b>0</b><small>${ITEMS[id].name}</small>`;
       b.hidden = true;
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.input.pressed.add('item:' + id); this.bump(b); });

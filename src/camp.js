@@ -16,14 +16,20 @@ export const STRUCT = {
   wall:      { name: '돌담', hp: 220, max: 40, pad: 0.3, repair: { stone: 1 } },
   gate:      { name: '성문', hp: 260, max: 6, pad: 0.3, repair: { stone: 1, wood: 1 } },
   watch:     { name: '망루', hp: 200, max: 4, pad: 0.8, repair: { wood: 2 } },
+  firetower: { name: '불화살탑', hp: 220, max: 3, pad: 0.8, repair: { wood: 2, stone: 1 } },
+  cannon:    { name: '총통', hp: 260, max: 2, pad: 0.9, repair: { stone: 2 } },
+  tar:       { name: '끈끈이 함정', hp: 10, max: 6, pad: 0.6, repair: { wood: 1 } },
+  cracker:   { name: '폭죽 함정', hp: 1, max: 6, pad: 0.3, repair: { wood: 1 } },
 };
 /** 강화: wood → stone → iron (more health, different look) */
 export const TIERS = [
   { name: '나무', mul: 1 },
   { name: '돌', mul: 1.7, cost: { stone: 3 } },
   { name: '쇠', mul: 2.6, cost: { stone: 4, bead: 2 } },
+  { name: '금', mul: 3.8, cost: { stone: 6, bead: 6 } },
 ];
-export const UPGRADABLE = ['fence', 'wall', 'gate', 'watch'];
+export const MAX_TIER = TIERS.length - 1;
+export const UPGRADABLE = ['fence', 'wall', 'gate', 'watch', 'firetower', 'cannon'];
 export class Camp {
   constructor(scene, world) {
     this.scene = scene;
@@ -265,6 +271,37 @@ export class Camp {
       add(B(0.1, 0.8, 0.1), m.fence, 0, 3.2, 0);
       st.shootR = 10; st.shootT = 1;
       cols.push({ x, z, r: 0.8 });
+    } else if (kind === 'firetower') {
+      // stone tower with a brazier on top: burning arrows that also singe what's next to the target
+      add(B(1.2, 0.3, 1.2), m.stoneDark, 0, 0.15, 0);
+      add(B(0.95, 2.2, 0.95), m.stone, 0, 1.4, 0);
+      add(B(1.3, 0.2, 1.3), m.stoneDark, 0, 2.6, 0);
+      for (const [cx, cz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) add(B(0.22, 0.3, 0.22), m.stoneDark, cx, 2.85, cz);
+      add(B(0.5, 0.25, 0.5), m.woodDark, 0, 2.85, 0);
+      st.flame = add(B(0.34, 0.4, 0.34), basic(0xff7a2a), 0, 3.15, 0);
+      st.shootR = 11; st.shootT = 1; st.turret = 'fire';
+      cols.push({ x, z, r: 0.75 });
+    } else if (kind === 'cannon') {
+      // 총통: a bronze barrel on a wooden carriage. slow, far, a big blast
+      g.rotation.y = facing;
+      add(B(1.3, 0.35, 1.0), m.woodDark, 0, 0.35, 0);
+      for (const wx of [-0.62, 0.62]) for (const wz of [-0.35, 0.35]) { const wh = add(new THREE.CylinderGeometry(0.26, 0.26, 0.12, 10), m.wood, wx, 0.26, wz); wh.rotation.z = Math.PI / 2; }
+      st.barrel = add(new THREE.CylinderGeometry(0.2, 0.26, 1.5, 10), m.gold, 0, 0.8, 0.15);
+      st.barrel.rotation.x = Math.PI / 2 - 0.25;
+      st.shootR = 14; st.shootT = 2; st.turret = 'cannon';
+      cols.push({ x, z, r: 0.8 });
+    } else if (kind === 'tar') {
+      // 끈끈이 함정: a sticky black puddle. monsters wade through very slowly; wears out
+      const pud = add(new THREE.CylinderGeometry(1.3, 1.3, 0.04, 20), lam(0x1e1a22), 0, 0.03, 0);
+      pud.castShadow = false;
+      for (const [bx, bz] of [[0.4, 0.2], [-0.5, -0.3], [0.1, -0.6]]) add(new THREE.SphereGeometry(0.12, 6, 4), lam(0x2e2a36), bx, 0.06, bz);
+      st.tar = true; st.slowR = 1.4; st.slowMul = 0.3;
+    } else if (kind === 'cracker') {
+      // 폭죽 함정: a bundle of red tubes with a fuse. bang → everything around runs away
+      add(B(0.7, 0.08, 0.7), m.woodDark, 0, 0.04, 0);
+      for (const [cx, cz] of [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15], [0, 0]]) add(new THREE.CylinderGeometry(0.1, 0.1, 0.5, 8), m.red, cx, 0.33, cz);
+      add(B(0.04, 0.2, 0.04), m.ink, 0, 0.66, 0);
+      st.cracker = true;
     } else if (kind === 'tower') {
       for (let k = 0; k < 5; k++) add(B(0.8 - k * 0.13, 0.24, 0.7 - k * 0.11), k % 2 ? m.stone : m.stoneDark, 0, 0.12 + k * 0.24, 0).rotation.y = k * 0.7 + facing;
       add(B(0.16, 0.16, 0.16), m.stone, 0, 1.32, 0);
@@ -294,8 +331,13 @@ export class Camp {
     const k = st.hp / st.maxHp;
     st.maxHp = Math.round(base * TIERS[tier].mul);
     st.hp = Math.round(st.maxHp * (isFinite(k) ? k : 1));
-    const tint = [null, 0xa8a8b0, 0x5a6270][tier];
+    const tint = [null, 0xa8a8b0, 0x5a6270, 0xf1c24b][tier];
     if (tint) st.group.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.lerp(new THREE.Color(tint), 0.65); } });
+    if (tier === 3) {
+      // 금빛: a glint on top
+      const glint = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color: 0xfff1a8 }));
+      glint.position.set(0, 2.0, 0); st.group.add(glint); st.glint = glint;
+    }
     if (tier === 2) {
       // iron studs
       const stud = new THREE.MeshLambertMaterial({ color: 0x2a2c33, flatShading: true });
@@ -307,7 +349,7 @@ export class Camp {
   upgradable(x, z) {
     let best = null, bd = 99;
     for (const s of this.structs) {
-      if (!UPGRADABLE.includes(s.kind) || s.tier >= 2 || s.hp < s.maxHp) continue;
+      if (!UPGRADABLE.includes(s.kind) || s.tier >= MAX_TIER || s.hp < s.maxHp) continue;
       const d = Math.hypot(s.x - x, s.z - z) - s.colR;
       if (d < 1.0 && d < bd) { bd = d; best = s; }
     }
@@ -346,6 +388,88 @@ export class Camp {
       if (best) { s.shootT = 1.8 - s.tier * 0.4; out.push({ tower: s, m: best }); }
     }
     return out;
+  }
+
+  /** 불화살탑 and 총통: returns [{ tower, m, kind, hits: [{ m, dmg }] }] — the caller applies the damage */
+  turretShots(dt, monsters, night) {
+    const out = [];
+    for (const s of this.structs) {
+      if (!s.turret || !night) continue;
+      if (s.flame) s.flame.scale.y = 0.8 + Math.sin(performance.now() / 90 + s.x) * 0.25;
+      s.shootT -= dt;
+      if (s.shootT > 0) continue;
+      let best = null, bd = s.shootR, bw = -1;
+      for (const m of monsters) {
+        if (!m.alive || m.illusion) continue;
+        const d = Math.hypot(m.pos.x - s.x, m.pos.z - s.z);
+        if (d > s.shootR) continue;
+        // the cannon picks the biggest thing in range, the fire tower the nearest
+        const w = s.turret === 'cannon' ? m.hp : -d;
+        if (s.turret === 'cannon' ? w > bw : d < bd) { bd = d; bw = w; best = m; }
+      }
+      if (!best) continue;
+      const hits = [];
+      if (s.turret === 'fire') {
+        s.shootT = 2.0 - s.tier * 0.35;
+        const dmg = 16 + s.tier * 6;
+        hits.push({ m: best, dmg });
+        for (const m of monsters) if (m !== best && m.alive && !m.illusion && Math.hypot(m.pos.x - best.pos.x, m.pos.z - best.pos.z) < 1.6) hits.push({ m, dmg: Math.round(dmg / 2) });
+      } else {
+        s.shootT = 4.5 - s.tier * 0.6;
+        const dmg = 40 + s.tier * 12;
+        for (const m of monsters) {
+          if (!m.alive || m.illusion) continue;
+          const d = Math.hypot(m.pos.x - best.pos.x, m.pos.z - best.pos.z);
+          if (d < 2.4) hits.push({ m, dmg: Math.round(dmg * (d < 1.2 ? 1 : 0.5) * (m.type === 'ram' ? 1.5 : 1)) });
+        }
+        if (s.barrel) s.group.rotation.y = Math.atan2(best.pos.x - s.x, best.pos.z - s.z);
+      }
+      out.push({ tower: s, m: best, kind: s.turret, x: best.pos.x, z: best.pos.z, hits });
+    }
+    return out;
+  }
+
+  /** 폭죽 함정: a monster steps on it → bang. returns [{ trap, hits: [{ m, dmg }] }]; scared monsters run */
+  crackers(monsters) {
+    const out = [];
+    for (const s of [...this.structs]) {
+      if (!s.cracker || s.hp <= 0) continue;
+      if (!monsters.some((m) => m.alive && m.type !== 'wisp' && Math.hypot(m.pos.x - s.x, m.pos.z - s.z) < 0.8 + m.radius * 0.5)) continue;
+      const hits = [];
+      for (const m of monsters) {
+        if (!m.alive || Math.hypot(m.pos.x - s.x, m.pos.z - s.z) > 3.5) continue;
+        m.fearT = 2.5; m.fearFrom = { x: s.x, z: s.z };
+        hits.push({ m, dmg: 10 });
+      }
+      out.push({ trap: s, hits });
+      this.destroy(s);
+    }
+    return out;
+  }
+
+  /** 끈끈이 함정 wears out a little for each monster that wades in */
+  wearTar(monsters) {
+    for (const s of [...this.structs]) {
+      if (!s.tar) continue;
+      for (const m of monsters) {
+        if (!m.alive || m.type === 'wisp') continue;
+        const inside = Math.hypot(m.pos.x - s.x, m.pos.z - s.z) < s.slowR;
+        if (inside && !(m.inTar === s)) { m.inTar = s; s.hp -= 1; s.hurtShow = 2; }
+        else if (!inside && m.inTar === s) m.inTar = null;
+      }
+      if (s.hp <= 0) this.destroy(s);
+    }
+  }
+
+  /** dawn: the village patches up what the night broke (more with the blacksmith). returns how many were mended */
+  dawnRepair(share) {
+    let n = 0;
+    for (const s of this.structs) {
+      if (s.hp >= s.maxHp || s.trap || s.cracker) continue;
+      s.hp = Math.min(s.maxHp, s.hp + Math.ceil(s.maxHp * share));
+      s.hurtShow = 2; n++;
+    }
+    return n;
   }
 
   /** a monster (or the chief) hits a building. returns true if it broke */
@@ -411,9 +535,9 @@ export class Camp {
   }
 
   /** things monsters can smash */
-  targets() { return this.structs.filter((s) => !s.trap); }
+  targets() { return this.structs.filter((s) => !s.trap && !s.tar && !s.cracker); }
   /** jangseung slow fields */
-  slowZones() { return this.structs.filter((s) => s.slowR).map((s) => ({ x: s.x, z: s.z, r: s.slowR })); }
+  slowZones() { return this.structs.filter((s) => s.slowR).map((s) => ({ x: s.x, z: s.z, r: s.slowR, mul: s.slowMul || 0.55 })); }
   /** spike traps: return the monsters that just stepped on one */
   springTraps(monsters) {
     const hits = [];
@@ -466,11 +590,11 @@ export class Camp {
         s.lamp.material = s.lit > 0.5 ? this.mats.lampOn : this.mats.lampOff;
         s.ring.material.opacity = s.lit * (0.1 + darkness * 0.45);
       }
-      if (s.slowR) s.ring.material.opacity = 0.08 + darkness * 0.25;
+      if (s.slowR && s.ring) s.ring.material.opacity = 0.08 + darkness * 0.25;
       // damage shows: shake when hit, lean more as it weakens
       const k = s.hp / s.maxHp;
       s.shake = Math.max(0, s.shake - dt * 4);
-      if (!s.trap) s.group.rotation.z = (1 - k) * 0.14 + Math.sin(time * 50) * 0.05 * s.shake;
+      if (!s.trap && !s.tar && !s.cracker) s.group.rotation.z = (1 - k) * 0.14 + Math.sin(time * 50) * 0.05 * s.shake;
       s.hurtShow = Math.max(0, s.hurtShow - dt);
       const near = playerPos && Math.hypot(playerPos.x - s.x, playerPos.z - s.z) < 3.5;
       this.updateBar(s, (s.hurtShow > 0 || near) && k < 1, camera);

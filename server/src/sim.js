@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { rules } from '../../src/config.js';
 import { World } from '../../src/world.js';
-import { Camp, STRUCT, TIERS } from '../../src/camp.js';
+import { Camp, STRUCT, TIERS, MAX_TIER } from '../../src/camp.js';
 import { Monsters } from '../../src/monsters.js';
-import { Horde, pickNight } from '../../src/events.js';
+import { Horde, Siege, pickNight } from '../../src/events.js';
 
 const NO_FX = { spawn() {} };
 const CYCLE = rules.dayLength + rules.duskLength + rules.nightLength;
@@ -22,6 +22,7 @@ export class Sim {
     this.camp = new Camp(this.scene, this.world);
     this.monsters = new Monsters(this.scene, NO_FX);
     this.horde = new Horde();
+    this.siege = new Siege();
     this.nextSid = 1;
     this.nextStruct = 1;
     this.fuel = rules.fireStart;
@@ -94,7 +95,7 @@ export class Sim {
       if (st) { this.camp.repair(st); this.out.push({ t: 'supd', s: this.structMsg(st) }); }
     } else if (msg.t === 'upgrade') {
       const st = this.camp.structs.find((s) => s.sid === msg.sid);
-      if (st && st.tier < 2) { this.camp.setTier(st, st.tier + 1); st.hp = st.maxHp; this.out.push({ t: 'supd', s: this.structMsg(st) }); }
+      if (st && st.tier < MAX_TIER) { this.camp.setTier(st, st.tier + 1); st.hp = st.maxHp; this.out.push({ t: 'supd', s: this.structMsg(st) }); }
     } else if (msg.t === 'charm') {
       this.monsters.banishNear(+msg.x, +msg.z, rules.charmRadius);
     }
@@ -119,8 +120,14 @@ export class Sim {
     // a new day: monsters leave, a new kind of night is picked
     if (ck.day !== this.day) {
       this.day = ck.day;
+      if (this.siege.survived()) this.out.push({ t: 'event', k: 'siege-won', wave: this.siege.wave });
       this.monsters.banishAll();
-      this.horde.reset();
+      this.horde.reset(); this.siege.reset();
+      // dawn: what the night broke gets patched up a little
+      if (this.camp.dawnRepair(0.25)) {
+        for (const st of this.camp.structs) this.out.push({ t: 'supd', s: this.structMsg(st) });
+        this.out.push({ t: 'fx', k: 'repair' });
+      }
       this.announced = {};
       this.monsters.mod = null;
       this.tonight = pickNight(this.day, seeded(this.meta.seed + this.day));
@@ -146,6 +153,8 @@ export class Sim {
       this.announced.dusk = true;
       this.monsters.mod = this.tonight === 'bloodmoon' ? { hpMul: 1.25, dmgMul: 1.3, beadMul: 2 } : null;
     }
+    // 공성의 밤 starts as the sun goes down: three waves need the whole night
+    if ((phase === 'dusk' || phase === 'night') && this.tonight === 'siege' && !this.announced.siege) { this.announced.siege = true; this.siege.start(this.day); this.out.push({ t: 'event', k: 'siege' }); }
     if (phase === 'night') {
       if (this.tonight === 'horde' && !this.announced.horde) { this.announced.horde = true; this.horde.start(); this.out.push({ t: 'event', k: 'horde' }); }
       if (bossNight && nightP > rules.bossAt && !this.announced.boss) {
@@ -153,7 +162,7 @@ export class Sim {
         const b = this.monsters.spawnBoss(ctx, this.day);
         this.out.push({ t: 'event', k: 'boss', type: b.type });
       }
-      if (!bossNight && this.tonight !== 'horde' && nightP > rules.raidAt && !this.announced.raid) {
+      if (!bossNight && this.tonight !== 'horde' && this.tonight !== 'siege' && nightP > rules.raidAt && !this.announced.raid) {
         this.announced.raid = true;
         this.monsters.raid(ctx, this.day);
         this.out.push({ t: 'event', k: 'raid' });
@@ -161,7 +170,7 @@ export class Sim {
     }
 
     // monsters
-    const events = this.monsters.update(dt, ctx, this.tonight === 'horde' ? -1 : nightP, this.day);
+    const events = this.monsters.update(dt, ctx, this.tonight === 'horde' || this.tonight === 'siege' ? -1 : nightP, this.day);
     for (const e of events) {
       const m = e.m;
       if (e.type === 'hitPlayer') this.direct.push({ to: m.victim, msg: { t: 'hurt', dmg: m.damage, x: +m.pos.x.toFixed(2), z: +m.pos.z.toFixed(2), sid: m.sid } });
@@ -177,6 +186,17 @@ export class Sim {
         this.out.push({ t: 'fx', k: 'fireSlam' });
       } else if (e.type === 'summon') this.monsters.summon(ctx, this.day, m.pos.x, m.pos.z);
       else if (e.type === 'stomp') this.out.push({ t: 'fx', k: 'stomp', x: +m.pos.x.toFixed(1), z: +m.pos.z.toFixed(1) });
+      else if (e.type === 'throw' && m.thrown) {
+        // 돌 던지는 도깨비: the rock lands on a building, the fire, or whoever stands there
+        const at = m.thrown;
+        if (at.fire) this.fuel = Math.max(0, this.fuel - 3);
+        else if (at.st && this.camp.structs.includes(at.st)) {
+          const broke = this.camp.damage(at.st, m.T.structDmg);
+          this.out.push(broke ? { t: 'sdel', sid: at.st.sid, broke: 1 } : { t: 'supd', s: this.structMsg(at.st) });
+        }
+        for (const p of living) if (Math.hypot(p.pos.x - at.x, p.pos.z - at.z) < 1.4) this.direct.push({ to: p.id, msg: { t: 'hurt', dmg: m.damage, x: +at.x.toFixed(2), z: +at.z.toFixed(2), sid: m.sid } });
+        this.out.push({ t: 'fx', k: 'throw', fx: +m.pos.x.toFixed(1), fz: +m.pos.z.toFixed(1), x: +at.x.toFixed(1), z: +at.z.toFixed(1) });
+      }
     }
     // traps and watchtowers (server decides the damage)
     for (const h of this.camp.springTraps(this.monsters.alive)) {
@@ -187,6 +207,24 @@ export class Sim {
       if (sh.m.hit(8 + sh.tower.tier * 4, sh.tower.x, sh.tower.z, 0.4)) sh.m.killedBy = 'tower';
       this.out.push({ t: 'shot', from: sh.tower.sid, to: sh.m.sid });
     }
+    // 불화살탑 · 총통 · 폭죽 · 끈끈이
+    for (const sh of this.camp.turretShots(dt, this.monsters.alive, darkness > 0.4)) {
+      for (const h of sh.hits) if (h.m.hit(h.dmg, sh.tower.x, sh.tower.z, sh.kind === 'cannon' ? 0.8 : 0.3)) h.m.killedBy = 'tower';
+      this.out.push({ t: 'shot', k: sh.kind, from: sh.tower.sid, to: sh.m.sid, x: +sh.x.toFixed(1), z: +sh.z.toFixed(1) });
+    }
+    for (const cb of this.camp.crackers(this.monsters.alive)) {
+      for (const h of cb.hits) if (h.m.hit(h.dmg, cb.trap.x, cb.trap.z, 1.4)) h.m.killedBy = 'trap';
+      this.out.push({ t: 'fx', k: 'cracker', x: +cb.trap.x.toFixed(1), z: +cb.trap.z.toFixed(1) });
+      this.out.push({ t: 'sdel', sid: cb.trap.sid });
+    }
+    const tars = this.camp.structs.filter((q) => q.tar).map((q) => [q, q.hp]);
+    this.camp.wearTar(this.monsters.alive);
+    for (const [q, hp0] of tars) {
+      if (!this.camp.structs.includes(q)) this.out.push({ t: 'sdel', sid: q.sid });
+      else if (q.hp !== hp0) this.out.push({ t: 'supd', s: this.structMsg(q) });
+    }
+    const sev = this.siege.update(dt, { monsters: this.monsters, ctx, day: this.day });
+    if (sev) this.out.push({ t: 'event', k: 'siege-' + sev, wave: this.siege.wave });
     const hev = this.horde.update(dt, { monsters: this.monsters, ctx, day: this.day });
     if (hev) this.out.push({ t: 'event', k: 'horde-' + hev, wave: this.horde.wave });
 

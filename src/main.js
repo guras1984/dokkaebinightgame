@@ -12,7 +12,7 @@ import { Critters } from './critters.js';
 import { Eyes } from './spooky.js';
 import { Village } from './villagers.js';
 import { Minimap } from './minimap.js';
-import { NIGHTS, pickNight, Horde, Rain } from './events.js';
+import { NIGHTS, pickNight, Horde, Siege, Rain } from './events.js';
 import { XP, xpNeed, rollPerks, PERKS } from './perks.js';
 import { Meta, MONSTER_INFO, ACHIEVEMENTS, GIFTS, OUTFITS, UPGRADES, upgradeCost, runCoins } from './meta.js';
 import { Dog } from './pet.js';
@@ -75,6 +75,7 @@ const village = new Village(scene, world, effects);
 village.relayout();
 const minimap = new Minimap();
 const horde = new Horde();
+const siege = new Siege();
 const dog = new Dog(scene);
 const rain = new Rain(scene);
 let tonight = 'normal';
@@ -318,17 +319,28 @@ function onServer(msg) {
         hud.banner(msg.type === 'imugi' ? '이무기가 솟아올랐다!' : msg.type === 'dragon' ? '용이 하늘에 올랐다!' : '도깨비 대장이 나타났다!', '모두 힘을 합쳐라!', 3, 'raid');
       } else if (msg.k === 'horde-waveEnd') { hud.banner(`${msg.wave}번째 물결을 막았다!`, '잠깐 숨 돌리자… 곧 다음 물결', 2.6); sfx('craft'); }
       else if (msg.k === 'horde-nextWave') { hud.banner(`경고! ${msg.wave}번째 물결`, '더 많이 몰려온다', 2.6, 'raid'); sfx('raid'); camera.shake = 0.8; }
+      else if (msg.k === 'siege') { hud.banner('공성의 밤!', '도깨비 대군이 온다', 3.2, 'raid'); sfx('raid'); sfx('drum'); camera.shake = 1; }
+      else if (msg.k.startsWith('siege-')) siegeBeat(msg.k.slice(6), msg.wave);
       else if (msg.k === 'horde-won') { hud.banner('백귀야행을 막아냈다!', '모두 함께 해냈다!', 3.2); sfx('dawn'); gain('bead', 6, { x: player.pos.x, y: 1.4, z: player.pos.z }, 300); meta.bump('hordes'); checkAch(); }
       break;
     case 'fx':
       if (msg.k === 'hitFire') { effects.spawn(world.fire.x, 1, world.fire.z, 0xff7a3a, { n: 10, speed: 4, up: 3, life: 0.5, size: 0.13 }); if (near(world.fire.x, world.fire.z)) { sfx('stomp'); hud.popup('불 -4', { x: world.fire.x, y: 2.4, z: world.fire.z }, camera.cam, 'hurt big'); } }
       else if (msg.k === 'fireSlam') { camera.shake = 1; sfx('stomp'); hud.popup(`불 -${rules.bossSlamFuel}`, { x: world.fire.x, y: 2.4, z: world.fire.z }, camera.cam, 'hurt big'); }
       else if (msg.k === 'stomp' && near(msg.x, msg.z)) camera.shake = Math.max(camera.shake, 0.6);
+      else if (msg.k === 'cracker') crackerBang(msg.x, msg.z);
+      else if (msg.k === 'throw') lob(rockGeo, rockMat, { x: msg.fx, y: 2.4, z: msg.fz }, { x: msg.x, y: 0, z: msg.z }, 0.7, () => rockLanded(msg.x, msg.z));
+      else if (msg.k === 'repair') hud.toast('🔨 고쳐 놓았다', 1.6);
       else if (msg.k === 'revive') { const f = friends.map.get(msg.id); if (f) effects.spawn(f.pos.x, 1.2, f.pos.z, 0xffe27a, { n: 20, speed: 3, up: 5, life: 0.8, size: 0.13, grav: 3 }); }
       break;
     case 'shot': {
       const st = camp.structs.find((q) => q.sid === msg.from), m = bySid.get(msg.to);
       if (!st || !m) break;
+      if (msg.k === 'cannon') { lob(ballGeo, ballMat, { x: st.x, y: 1.0, z: st.z }, { x: msg.x, y: 0, z: msg.z }, 0.55, () => cannonBlast(msg.x, msg.z)); break; }
+      if (msg.k === 'fire') {
+        const fm = new THREE.Mesh(arrowGeo, fireArrowMat); fm.position.set(st.x, 3.1, st.z); scene.add(fm);
+        arrows.push({ mesh: fm, vel: new THREE.Vector3(m.pos.x - st.x, 0, m.pos.z - st.z).normalize().multiplyScalar(22), target: m, life: 0.8, visual: true });
+        break;
+      }
       const mesh = new THREE.Mesh(arrowGeo, arrowMat);
       mesh.position.set(st.x, 3.0, st.z);
       scene.add(mesh);
@@ -667,7 +679,7 @@ function startGame(save = null) {
   village.relayout();
   minimap.reset();
   if (save && save.explored) minimap.restore(save.explored);
-  horde.reset();
+  horde.reset(); siege.reset();
   tonight = pickNight(day);
   monsters.mod = null;
   dog.reset();
@@ -849,7 +861,8 @@ function newDay() {
   const survived = day;
   meta.best('bestNight', survived);
   checkAch();
-  const lastNight = { type: tonight, hordeWon: horde.done };
+  if (!mp && siege.survived()) siegeBeat('won', siege.wave);
+  const lastNight = { type: tonight, hordeWon: horde.done || siege.done };
   monsters.banishAll();
   eyes.clear();
   camp.clearChests('night');
@@ -863,13 +876,14 @@ function newDay() {
   world.refillBushes();
   critters.repopulate(world, player.pos.x, player.pos.z);
   for (const l of village.lairs) if (l.state === 'guarded') { l.state = 'open'; l.guards = []; }
-  horde.reset();
+  horde.reset(); siege.reset();
   tonight = pickNight(day);
   monsters.mod = null;
   morningGifts();
   if (!dog.tamed && day >= 2 && dog.state === 'gone') strayDog();
   if (dog.tamed) { gain('rawmeat', 1, { x: dog.pos.x, y: 0.8, z: dog.pos.z }, 1800); setTimeout(() => hud.toast('백구가 토끼를 물어 왔다!', 2), 2400); }
   sfx('dawn');
+  if (!mp && camp.dawnRepair(village.has('musoe') ? 0.35 : 0.15)) setTimeout(() => hud.toast('🔨 마을 사람들이 고쳐 놓았다', 1.8), 2600);
   saveGame();
   if (!mp) setTimeout(() => hud.toast('💾 저장됨', 1.4), 4200);
   const opened = Object.entries(REGIONS).find(([id, r]) => id !== 'home' && r.unlock === day);
@@ -1661,6 +1675,58 @@ function updateVillage(dt, c, darkness) {
   }
 }
 
+// 공성의 밤 announcements (solo: from the Siege controller; together: from the server)
+function siegeBeat(ev, wave) {
+  if (ev === 'waveEnd') { hud.banner(`${wave}번째 공격을 막았다!`, '곧 다음 공격', 2.4); sfx('craft'); }
+  else if (ev === 'nextWave') { hud.banner(`${wave}번째 공격!`, wave >= 3 ? '마지막이다!' : '돌 던지는 도깨비를 조심', 2.6, 'raid'); sfx('raid'); sfx('drum'); camera.shake = 0.8; }
+  else if (ev === 'won') {
+    hud.banner('성을 지켜냈다!', '도깨비 대군이 물러갔다', 3.2);
+    sfx('dawn');
+    player.stats.sieges = (player.stats.sieges || 0) + 1;
+    meta.bump('sieges'); meta.addCoins(6); checkAch();
+    gain('bead', 12, { x: player.pos.x, y: 1.4, z: player.pos.z }, 300);
+    gain('stone', 6, { x: player.pos.x, y: 1.4, z: player.pos.z }, 600);
+  }
+}
+const rockGeo = new THREE.DodecahedronGeometry(0.26, 0);
+const rockMat = new THREE.MeshLambertMaterial({ color: 0x8f8c86, flatShading: true });
+const ballGeo = new THREE.SphereGeometry(0.22, 8, 6);
+const ballMat = new THREE.MeshLambertMaterial({ color: 0x2a2a30 });
+const fireArrowMat = new THREE.MeshBasicMaterial({ color: 0xff8a2a });
+/** things flying in an arc (thrown rocks, cannonballs): purely for the eye; damage is decided when they're launched */
+const lobs = [];
+function lob(geo, mat, from, to, time, onLand) {
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(from.x, from.y, from.z);
+  scene.add(mesh);
+  lobs.push({ mesh, from: { ...from }, to: { ...to }, t: 0, time, onLand });
+}
+function updateLobs(dt) {
+  for (let i = lobs.length - 1; i >= 0; i--) {
+    const l = lobs[i];
+    l.t += dt / l.time;
+    const k = Math.min(1, l.t);
+    l.mesh.position.set(l.from.x + (l.to.x - l.from.x) * k, l.from.y + (0.2 - l.from.y) * k + Math.sin(k * Math.PI) * 3, l.from.z + (l.to.z - l.from.z) * k);
+    l.mesh.rotation.x += dt * 8;
+    if (k >= 1) { scene.remove(l.mesh); lobs.splice(i, 1); if (l.onLand) l.onLand(); }
+  }
+}
+const nearMe = (x, z, r = 14) => Math.hypot(x - player.pos.x, z - player.pos.z) < r;
+function cannonBlast(x, z) {
+  effects.spawn(x, 0.6, z, 0xffb03a, { n: 26, speed: 6, up: 5, life: 0.6, size: 0.18, grav: 6 });
+  effects.spawn(x, 0.4, z, 0x5a5a5a, { n: 14, speed: 3, up: 3, life: 0.9, size: 0.22, grav: -1 });
+  if (nearMe(x, z)) { sfx('stomp'); camera.shake = Math.max(camera.shake, 0.7); }
+}
+function crackerBang(x, z) {
+  for (const col of [0xff4a4a, 0xffd23f, 0x4ad8ff, 0x8fe08a]) effects.spawn(x, 0.8, z, col, { n: 10, speed: 6, up: 7, life: 0.8, size: 0.13, grav: 5 });
+  if (nearMe(x, z)) { sfx('stomp'); sfx('laugh', 0.1, 1.6); camera.shake = Math.max(camera.shake, 0.6); }
+  hud.popup('펑!', { x, y: 2.4, z }, camera.cam, 'fire big');
+}
+function rockLanded(x, z) {
+  effects.spawn(x, 0.4, z, 0xb9b6ae, { n: 12, speed: 4, up: 3, life: 0.5, size: 0.14, grav: 6 });
+  if (nearMe(x, z)) sfx('rockBreak');
+}
+
 // ---------- main loop ----------
 let last = performance.now();
 let clock = 0;
@@ -1811,7 +1877,7 @@ function tick(dt) {
   }
 
   const nightP = phase === 'night' ? daynight.progress() : -1;
-  const events = monsters.update(dt, c, mp || tonight === 'horde' ? -1 : nightP, day);
+  const events = monsters.update(dt, c, mp || tonight === 'horde' || tonight === 'siege' ? -1 : nightP, day);
   for (const m of monsters.alive) if (!m.illusion && !dex[m.type] && Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z) < 13) meet(m.type);
   updateVillage(dt, c, darkness);
   for (const e of dog.update(dt, { player, world, monsters: monsters.alive, darkness })) {
@@ -1828,6 +1894,31 @@ function tick(dt) {
     arrows.push({ mesh, vel: v, target: sh.m, life: 0.8, dmg: 8 + s.tier * 4, by: '망루' });
     if (Math.hypot(s.x - player.pos.x, s.z - player.pos.z) < 14) sfx('swing');
   }
+  for (const sh of mp ? [] : camp.turretShots(dt, monsters.alive, darkness > 0.4)) {
+    const s = sh.tower;
+    if (sh.kind === 'fire') {
+      const mesh = new THREE.Mesh(arrowGeo, fireArrowMat);
+      mesh.position.set(s.x, 3.1, s.z); scene.add(mesh);
+      arrows.push({ mesh, vel: new THREE.Vector3(sh.x - s.x, 0, sh.z - s.z).normalize().multiplyScalar(22), target: sh.m, life: 0.8, visual: true });
+      for (const h of sh.hits) damageMonster(h.m, h.dmg, { fromX: s.x, fromZ: s.z, kb: 0.3, canCrit: false, by: '불화살탑' });
+      effects.spawn(sh.x, 1, sh.z, 0xff7a2a, { n: 10, speed: 2, up: 3, life: 0.5, size: 0.12, grav: -1 });
+      if (nearMe(s.x, s.z)) sfx('swing');
+    } else {
+      const hits = sh.hits;
+      lob(ballGeo, ballMat, { x: s.x, y: 1.0, z: s.z }, { x: sh.x, y: 0, z: sh.z }, 0.55, () => {
+        for (const h of hits) if (h.m.alive) damageMonster(h.m, h.dmg, { fromX: sh.x, fromZ: sh.z, kb: 0.8, canCrit: false, by: '총통' });
+        cannonBlast(sh.x, sh.z);
+      });
+      effects.spawn(s.x, 1.1, s.z, 0xfff1a8, { n: 8, speed: 3, up: 2, life: 0.25, size: 0.14 });
+      if (nearMe(s.x, s.z)) sfx('drum');
+    }
+  }
+  for (const cb of mp ? [] : camp.crackers(monsters.alive)) {
+    crackerBang(cb.trap.x, cb.trap.z);
+    for (const h of cb.hits) damageMonster(h.m, h.dmg, { fromX: cb.trap.x, fromZ: cb.trap.z, kb: 1.4, canCrit: false, by: '폭죽 함정' });
+  }
+  if (!mp) camp.wearTar(monsters.alive);
+  updateLobs(dt);
   for (const h of mp ? [] : camp.springTraps(monsters.alive)) {
     effects.spawn(h.trap.x, 0.4, h.trap.z, 0xe8dcc0, { n: 10, speed: 3, up: 3, life: 0.4, size: 0.1 });
     damageMonster(h.m, 20, { fromX: h.trap.x, fromZ: h.trap.z, kb: 0.3, canCrit: false, by: '가시 덫' });
@@ -1866,6 +1957,20 @@ function tick(dt) {
         camera.shake = Math.max(camera.shake, near ? 0.6 : 0.2);
       }
     }
+    if (e.type === 'throw' && e.m.thrown) {
+      const at = e.m.thrown, m = e.m;
+      lob(rockGeo, rockMat, { x: m.pos.x, y: 2.4, z: m.pos.z }, { x: at.x, y: 0, z: at.z }, 0.7, () => {
+        rockLanded(at.x, at.z);
+        if (at.fire) { world.fire.fuel = Math.max(0, world.fire.fuel - 3); hud.popup('불 -3', { x: world.fire.x, y: 2.4, z: world.fire.z }, camera.cam, 'hurt big'); }
+        else if (at.st && camp.structs.includes(at.st)) {
+          const broke = camp.damage(at.st, m.T.structDmg);
+          if (broke) { nightStats.broken += 1; hud.toast(`${STRUCT[at.st.kind].name}이(가) 부서졌다!`, 2); }
+        }
+        if (Math.hypot(player.pos.x - at.x, player.pos.z - at.z) < 1.4 && player.hurt(Math.max(1, Math.round(m.damage * M().dmg)), at.x, at.z)) {
+          sfx('hurt'); hud.popup(`-${player.lastDamage}`, { x: player.pos.x, y: 2.4, z: player.pos.z }, camera.cam, 'hurt big');
+        }
+      });
+    }
     if (e.type === 'summon') { monsters.summon(c, day, e.m.pos.x, e.m.pos.z); if (near) sfx('drum'); }
     if (e.type === 'hitPlayer' && player.hurt(Math.max(1, Math.round(e.m.damage * M().dmg)), e.m.pos.x, e.m.pos.z)) {
       sfx('hurt');
@@ -1901,7 +2006,11 @@ function tick(dt) {
     const dr = dreadFor(day) * M().dread;
     const fr = world.fireRadius();
     eyes.ring(world.fire.x, world.fire.z, fr + 0.8, fr + 3.2, Math.round(5 + dr * 10), dr > 0.5);
-    if (tonight === 'horde') {
+    if (tonight === 'siege') {
+      hud.nightIntro('공성의 밤', `${day}일째 밤 · 도깨비 대군이 성을 부수러 온다`, true, false);
+      sfx('raid'); sfx('drum'); sfx('laugh', 0.6, 0.8);
+      camera.shake = 1;
+    } else if (tonight === 'horde') {
       if (!mp) horde.start();
       hud.nightIntro('경고! 백귀야행', `${day}일째 밤 · 1번째 물결이 몰려온다! 모닥불을 지켜라`, true, false);
       sfx('raid'); sfx('dread'); sfx('laugh', 0.6, 0.8);
@@ -1921,8 +2030,9 @@ function tick(dt) {
   }
   if (phase === 'dusk' && !announced.dusk) {
     announced.dusk = true; sfx('gong');
-    if (tonight === 'horde') { hud.banner('오늘 밤은 백귀야행!', '온갖 요괴가 모닥불로 몰려온다. 장작과 덫을 준비하자', 3.2, 'raid'); sfx('drum'); }
-    else if (tonight !== 'normal' && tonight !== 'boss') hud.banner(`오늘 밤: ${NIGHTS[tonight].name}`, NIGHTS[tonight].desc, 2.8, tonight === 'bloodmoon' ? 'raid' : '');
+    if (tonight === 'siege') { hud.banner('공성의 밤!', '도깨비 대군이 온다', 3.2, 'raid'); sfx('drum'); if (!mp) siege.start(day); }
+    else if (tonight === 'horde') { hud.banner('오늘 밤은 백귀야행!', '온갖 요괴가 모닥불로 몰려온다. 장작과 덫을 준비하자', 3.2, 'raid'); sfx('drum'); }
+    else if (tonight !== 'normal' && tonight !== 'boss' && tonight !== 'siege') hud.banner(`오늘 밤: ${NIGHTS[tonight].name}`, NIGHTS[tonight].desc, 2.8, tonight === 'bloodmoon' ? 'raid' : '');
     else if (day < 3 && !bossNight) hud.banner(`${day}일째 밤이 온다`, day === 1 ? '도깨비는 불빛 안으로 못 들어온다' : '어제보다 더 많이 온다', 2.6);
     monsters.mod = tonight === 'bloodmoon' ? { hpMul: 1.25, dmgMul: 1.3, beadMul: 2 } : null;
   }
@@ -1941,7 +2051,7 @@ function tick(dt) {
       else hud.banner('도깨비 대장이 나타났다!', '불빛에 숨어 있으면 대장이 불을 흔든다', 3, 'raid');
       camera.shake = 1.2;
     }
-    if (!mp && !bossNight && tonight !== 'horde' && nightP > rules.raidAt && !announced.raid) {
+    if (!mp && !bossNight && tonight !== 'horde' && tonight !== 'siege' && nightP > rules.raidAt && !announced.raid) {
       announced.raid = true;
       monsters.raid(c, day);
       sfx('raid');
@@ -1967,6 +2077,8 @@ function tick(dt) {
     gain('charm', 1, { x: player.pos.x, y: 1.4, z: player.pos.z }, 600);
     camp.spawnChest('night', 4, 8);
   }
+  const sev = mp ? null : siege.update(dt, { monsters, ctx: c, day });
+  if (sev) siegeBeat(sev, siege.wave);
   rain.update(dt, tonight === 'rain' && darkness > 0.25, player.pos);
   if (tonight === 'fog' && darkness > 0.2) {
     scene.fog.near = THREE.MathUtils.lerp(scene.fog.near, 4, darkness);
