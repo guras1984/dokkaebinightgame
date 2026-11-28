@@ -5,7 +5,7 @@ compatibility_date = "2026-11-01"
 
 [vars]
 # Google "Sign in with Google" client ID (public value). Empty = the login button stays hidden.
-GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_ID = "578945621763-tfrrj6pt80fd18rk46153nj7l1ci77ea.apps.googleusercontent.com"
 
 [[d1_databases]]
 binding = "DB"
