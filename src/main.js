@@ -32,17 +32,32 @@ const SPEED = parseFloat(params.get('speed') || '1');   // ?speed=6 → time run
 const $ = (id) => document.getElementById(id);
 
 // ---------- renderer & scene ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// phones: no MSAA (expensive at phone resolutions), normal GPU priority
+const COARSE = matchMedia('(pointer: coarse)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: !COARSE, powerPreference: COARSE ? 'default' : 'high-performance' });
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-// graphics: 'normal' or 'low' (low = sharper on old phones: fewer pixels, no shadows)
-let gfx = (() => { try { return localStorage.getItem('dokkaebi.gfx') || 'normal'; } catch { return 'normal'; } })();
+renderer.shadowMap.type = THREE.PCFShadowMap;
+// graphics (user's choice): phones start on 낮음 — cool, long battery, smooth. 중간/높음 only if they want it sharper.
+// New key so every phone starts on 낮음 once, even if it had stored 'normal' before.
+const GFX = {
+  low:  { fps: 30, dpr: 1, shadow: 0, label: '낮음 (기본 · 시원하고 배터리 오래)' },
+  mid:  { fps: 30, dpr: 1.5, shadow: 512, label: '중간' },
+  high: { fps: 60, dpr: 2, shadow: 1024, label: '높음 (선명 · 배터리 많이 씀)' },
+};
+let gfx = (() => { try { const g = localStorage.getItem('dokkaebi.gfx2'); return GFX[g] ? g : COARSE ? 'low' : 'high'; } catch { return COARSE ? 'low' : 'high'; } })();
 function applyGfx() {
-  renderer.setPixelRatio(gfx === 'low' ? Math.min(devicePixelRatio, 1) * 0.85 : Math.min(devicePixelRatio, 2));
-  if (typeof daynight !== 'undefined') daynight.sun.castShadow = gfx !== 'low';
+  const G = GFX[gfx];
+  renderer.setPixelRatio(Math.min(devicePixelRatio, G.dpr));
+  if (typeof daynight !== 'undefined') {
+    daynight.sun.castShadow = G.shadow > 0;
+    if (G.shadow && daynight.sun.shadow.mapSize.x !== G.shadow) {
+      daynight.sun.shadow.mapSize.set(G.shadow, G.shadow);
+      if (daynight.sun.shadow.map) { daynight.sun.shadow.map.dispose(); daynight.sun.shadow.map = null; }
+    }
+  }
   renderer.setSize(innerWidth, innerHeight);
   const b = document.getElementById('gfx-btn');
-  if (b) b.textContent = `그래픽: ${gfx === 'low' ? '낮음 (빠르게)' : '보통'}`;
+  if (b) b.textContent = `그래픽: ${G.label}`;
 }
 $('view').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
@@ -82,16 +97,17 @@ let blastT = -1;
 
 applyGfx();
 document.getElementById('gfx-btn').onclick = () => {
-  gfx = gfx === 'low' ? 'normal' : 'low';
-  try { localStorage.setItem('dokkaebi.gfx', gfx); } catch { /* ignore */ }
+  gfx = { low: 'mid', mid: 'high', high: 'low' }[gfx];
+  try { localStorage.setItem('dokkaebi.gfx2', gfx); } catch { /* ignore */ }
   applyGfx();
 };
 // slow phone? if the game runs under ~28 fps for a while, switch to low graphics once
 let slowT = 0, autoLowered = false;
 function watchFps(dt) {
   if (gfx === 'low' || autoLowered || state !== 'playing') return;
-  slowT = dt > 1 / 28 ? slowT + dt : Math.max(0, slowT - dt * 0.5);
-  if (slowT > 4) { autoLowered = true; gfx = 'low'; try { localStorage.setItem('dokkaebi.gfx', gfx); } catch { /* ignore */ } applyGfx(); hud.toast('폰이 힘들어해서 그래픽을 낮췄다 (일시정지에서 바꿀 수 있음)', 3); }
+  const slow = GFX[gfx].fps >= 60 ? 1 / 28 : 1 / 21;   // 30 fps mode: only count real drops
+  slowT = dt > slow ? slowT + dt : Math.max(0, slowT - dt * 0.5);
+  if (slowT > 4) { autoLowered = true; gfx = 'low'; try { localStorage.setItem('dokkaebi.gfx2', gfx); } catch { /* ignore */ } applyGfx(); hud.toast('폰이 힘들어해서 그래픽을 낮췄다 (메뉴에서 바꿀 수 있음)', 3); }
 }
 
 function resize() {
@@ -128,12 +144,12 @@ let mode = store.get('dokkaebi.mode') || 'normal';
 const EASY = () => mode === 'easy';
 const M = () => (EASY()
   ? { dmg: 0.55, need: 0.55, burn: 0.75, dread: 0.45, keepSave: true }
-  : { dmg: 1, need: 1, burn: 1, dread: 1, keepSave: false });
+  : { dmg: 1, need: 1, burn: 1, dread: 1, keepSave: true });   // solo always keeps the save (falling = back to that morning)
 function showMode() {
   document.querySelectorAll('.mode-pick button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
   $('mode-desc').textContent = EASY()
     ? '도깨비가 약하게 때리고, 배고픔이 천천히. 쓰러져도 그날 아침부터 다시'
-    : '원래 세기. 쓰러지면 처음부터';
+    : '원래 세기. 쓰러져도 그날 아침부터 다시';
 }
 document.querySelectorAll('.mode-pick button').forEach((b) => {
   b.onclick = () => { mode = b.dataset.mode; store.set('dokkaebi.mode', mode); showMode(); };
@@ -837,6 +853,7 @@ function newDay() {
   if (dog.tamed) { gain('rawmeat', 1, { x: dog.pos.x, y: 0.8, z: dog.pos.z }, 1800); setTimeout(() => hud.toast('백구가 토끼를 물어 왔다!', 2), 2400); }
   sfx('dawn');
   saveGame();
+  if (!mp) setTimeout(() => hud.toast(`💾 ${day}일째 아침 저장했어요 (쓰러져도 여기부터)`, 2.2), 4200);
   const opened = Object.entries(REGIONS).find(([id, r]) => id !== 'home' && r.unlock === day);
   showSummary(survived, lastNight, () => hud.banner(`${survived}일째 밤을 버텼다!`, opened ? `안개가 걷혔다! ${opened[1].name}이(가) 열렸다` : `꼬끼오! ${day}일째 아침`, 3));
   effects.spawn(player.pos.x, 1.2, player.pos.z, 0xffe27a, { n: 18, speed: 3, up: 5, life: 1, size: 0.14, grav: 3 });
@@ -1627,6 +1644,10 @@ let last = performance.now();
 let clock = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  // frame cap: 120 Hz phones would otherwise draw 120 times a second. Menus/title need even less.
+  const idle = state === 'title' || state === 'paused' || state === 'over';
+  const cap = idle ? 1000 / 20 : 1000 / GFX[gfx].fps;
+  if (now - last < cap - 2) return;
   const raw = (now - last) / 1000;
   const dt = Math.min(0.05, raw);
   last = now;
@@ -2016,7 +2037,7 @@ camera.snap(player.pos);
 requestAnimationFrame(frame);
 
 // debug handle for automated checks
-window.__game = {
+window.__game = { renderer, gfx: () => gfx,
   get state() { return state; }, get day() { return day; }, get mp() { return mp; }, friends, critters, eyes, village, dog, horde, meta, player, world, monsters, daynight, camera, input, tune, rules, camp, hud,
   start: startGame, setTime: (t) => { daynight.time = t; },
   /** advance the game n frames without waiting for the browser (used by automated checks) */
