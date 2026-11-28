@@ -74,9 +74,9 @@ export class Cloud {
         const pick = await this.ask(summaryOf(local), summaryOf(cloud.data));
         if (pick === 'cloud') this.apply(cloud); else await this.upload();
       }
-      if (this.justIn) { this.justIn = false; this.toast('☁️ 저장 지키기 시작! 폰을 바꿔도 이어서 할 수 있어요', 3); }
+      if (this.justIn) { this.justIn = false; this.toast('로그인했어요', 2); }
     } catch (e) {
-      if (e.message !== 'login') this.toast('☁️ 지금은 저장을 맞출 수 없어요 (나중에 다시)', 2.5);
+      if (e.message !== 'login') this.toast('연결할 수 없어요', 1.8);
     } finally { this.busy = false; this.paint(); }
   }
 
@@ -93,7 +93,7 @@ export class Cloud {
     const o = parse(cloud.data) || {};
     for (const k of KEYS) S.set(k, o[k] ?? null);
     this.mark(bundle(), cloud.updated);
-    this.toast('☁️ 저장을 가져왔어요', 2);
+    this.toast('불러왔어요', 1.6);
     setTimeout(() => location.reload(), 600);
   }
 
@@ -114,7 +114,7 @@ export class Cloud {
   // ---------- the panel ----------
   paint() {
     const chip = $('cloud-btn');
-    if (chip) { chip.hidden = !this.clientId && !this.dev; chip.textContent = this.token ? '☁️ 저장 지키는 중' : '☁️ 저장 지키기'; chip.classList.toggle('on', !!this.token); }
+    if (chip) { chip.hidden = !this.clientId && !this.dev; chip.textContent = this.token ? '✅ 로그인됨' : '🔑 로그인'; chip.classList.toggle('on', !!this.token); }
     const scr = $('cloud-screen');
     if (!scr || scr.hidden) return;
     $('cloud-out').hidden = !!this.token;
@@ -161,7 +161,7 @@ export class Cloud {
   async logout() {
     try { await this.api('me', { method: 'DELETE' }); } catch { /* already gone */ }
     this.forget();
-    this.toast('로그아웃했어요. 이 폰의 진행은 그대로 있어요', 2.5);
+    this.toast('로그아웃했어요', 1.6);
     this.close();
   }
 }

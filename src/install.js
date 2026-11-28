@@ -40,8 +40,10 @@ export function setupInstall() {
   // Android: the first tap anywhere on the title screen pops the install dialog (browsers need one tap;
   // that's as automatic as it gets). If they say no, ask again at most once a day.
   const askedToday = () => { try { return localStorage.getItem('dk-install-asked') === new Date().toDateString(); } catch { return false; } };
-  const autoAsk = async () => {
+  const autoAsk = async (ev) => {
     if (askedToday() || $('title-screen').hidden) return;
+    // not when the tap opens a window (login, 도감, 같이 하기 …): two pop-ups at once is confusing
+    if (ev && ev.target.closest && ev.target.closest('.chip-btn, #together-btn, #home-link, #new-link, #start-btn')) return;
     if (isIOS) {
       // iPhone: on the first tap, show the guide once (then at most once a day)
       try { localStorage.setItem('dk-install-asked', new Date().toDateString()); } catch { /* ignore */ }

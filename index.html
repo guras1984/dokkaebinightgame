@@ -97,34 +97,40 @@
 
     <!-- Screens -->
     <section id="title-screen" class="screen">
-      <div class="panel">
-        <small class="eyebrow">한국 설화 생존 모험</small>
+      <div class="panel title-panel">
         <h1>도깨비 밤</h1>
-        <p>곰은 동굴에서 백 일을 버텨 사람이 되었다.<br />너는 도깨비 섬에서 <b>백 일 밤</b>을 버텨라.<br />낮에는 모으고 짓고, 밤에는 불빛을 지켜라.</p>
         <div id="inapp-bar" hidden>
           <b>카카오톡 같은 앱 안에서 열렸어요</b>
           <span id="inapp-desc">여기서는 설치가 안 돼요. 폰의 기본 브라우저(삼성 인터넷·크롬·사파리)로 열어 주세요</span>
           <button id="inapp-btn" class="primary">🌐 기본 브라우저로 열기</button>
         </div>
-        <button id="install-btn" class="install" hidden>📲 앱으로 설치하기 <small>홈 화면에 아이콘이 생겨요</small></button>
         <button id="continue-btn" class="primary" hidden>이어하기</button>
-        <button id="together-btn" class="together">👫 같이 하기 <small>친구와 한 섬에서</small></button>
-        <button id="start-btn" class="primary">첫째 날 시작</button>
+        <button id="start-btn" class="primary">시작하기</button>
+        <button id="together-btn" class="together">👫 같이 하기</button>
+        <button id="new-link" class="text-link" hidden>처음부터 새로 하기</button>
+        <div class="title-row">
+          <button class="chip-btn" data-meta="dex">📖 도감</button>
+          <button class="chip-btn" data-meta="ach">🏆 업적</button>
+          <button class="chip-btn" data-meta="outfit">👘 옷</button>
+          <button id="cloud-btn" class="chip-btn" hidden>🔑 로그인</button>
+        </div>
+        <button id="install-btn" class="install" hidden>📲 홈 화면에 설치</button>
+        <p class="best" id="best"></p>
+        <a id="home-link" class="home-link" href="../" hidden>← 뚝 게임 목록</a>
+      </div>
+    </section>
+
+    <section id="newgame-screen" class="screen" hidden>
+      <div class="panel mp-panel newgame-panel">
+        <div class="mp-head"><b>새로 시작</b><button id="newgame-close" class="icon-btn" aria-label="닫기">✕</button></div>
+        <p id="newgame-warn" class="warn" hidden></p>
         <div class="mode-pick">
           <span>난이도</span>
           <button data-mode="easy">쉬움</button>
           <button data-mode="normal">보통</button>
         </div>
-        <small class="mode-desc" id="mode-desc"></small>
-        <div class="gift-row" id="gift-row"></div>
-        <div class="title-row">
-          <button class="chip-btn" data-meta="dex">📖 도감</button>
-          <button class="chip-btn" data-meta="ach">🏆 업적</button>
-          <button class="chip-btn" data-meta="outfit">👘 옷</button>
-        </div>
-        <button id="cloud-btn" class="chip-btn cloud-chip" hidden>☁️ 저장 지키기</button>
-        <p class="best" id="best"></p>
-        <a id="home-link" class="home-link" href="../" hidden>← 뚝 게임 목록</a>
+        <small class="mode-desc" id="mode-desc" hidden></small>
+        <button id="newgame-go" class="primary">시작!</button>
       </div>
     </section>
 
@@ -153,19 +159,17 @@
 
     <section id="cloud-screen" class="screen" hidden>
       <div class="panel mp-panel cloud-panel">
-        <div class="mp-head"><b>☁️ 저장 지키기</b><button id="cloud-close" class="icon-btn" aria-label="닫기">✕</button></div>
+        <div class="mp-head"><b>구글로 로그인</b><button id="cloud-close" class="icon-btn" aria-label="닫기">✕</button></div>
         <div id="cloud-out">
-          <p>구글로 로그인하면 <b>폰을 바꾸거나 지워도</b> 지금 진행(날짜·엽전·업적·도감·옷)을 이어서 할 수 있어요.</p>
           <div id="cloud-google" class="cloud-google"></div>
-          <p class="mp-hint">👨‍👩‍👧 어린이는 보호자와 함께 로그인해요.<br>이메일·이름은 저장하지 않아요. 로그인 안 해도 지금처럼 할 수 있어요.</p>
         </div>
         <div id="cloud-in" hidden>
-          <p>✅ 저장을 지키고 있어요.<br>아침마다, 그리고 앱을 나갈 때 함께 저장돼요.</p>
-          <button id="cloud-logout" class="ghost">로그아웃 (이 폰의 진행은 그대로)</button>
+          <p>✅ 로그인됨</p>
+          <button id="cloud-logout" class="ghost">로그아웃</button>
         </div>
         <div id="cloud-ask" hidden>
-          <p>이 폰과 저장된 것이 달라요. 어느 걸로 할까요?</p>
-          <button id="cloud-pick-there" class="primary">☁️ 저장된 것<small id="cloud-there"></small></button>
+          <p>이 폰과 계정에 저장된 진행이 달라요. 어느 걸로 할까요?</p>
+          <button id="cloud-pick-there" class="primary">계정에 저장된 것<small id="cloud-there"></small></button>
           <button id="cloud-pick-here" class="ghost">📱 이 폰 것<small id="cloud-here"></small></button>
         </div>
       </div>

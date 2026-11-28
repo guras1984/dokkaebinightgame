@@ -630,10 +630,20 @@ html, body {
 .home-link { display: block; margin-top: 10px; text-align: center; font-size: 13px; color: var(--ink-dim); text-decoration: none; }
 .home-link[hidden] { display: none; }
 
-/* ☁️ 저장 지키기 */
-.cloud-chip { display: block; margin: 10px auto 0; }
-.cloud-chip.on { border-color: rgba(143, 224, 138, .6); color: #c8f5c4; }
+/* login panel: solid, so the title behind doesn't show through */
+#cloud-screen, #newgame-screen { background: rgba(5, 8, 20, .82); }
+.cloud-panel, .newgame-panel { background: #182038 !important; }
 .cloud-panel p { font-size: 14px; line-height: 1.6; }
 .cloud-google { display: grid; place-items: center; min-height: 48px; margin: 12px 0; }
 .cloud-panel #cloud-ask button small { display: block; font-size: 12px; opacity: .8; margin-top: 2px; }
 .primary-link { color: #ffd27a; font-weight: 900; }
+
+/* simple title: one line of story, two big buttons, one row of small ones */
+.title-panel .tagline { margin: 6px 0 16px; font-size: 15px; color: var(--ink-dim); }
+.title-panel .title-row { flex-wrap: wrap; margin-top: 14px; }
+.title-panel .title-row .chip-btn { padding: 7px 11px; font-size: 13px; }
+.panel .text-link { display: block; width: auto; margin: 10px auto 0; background: none; border: 0; color: var(--ink-dim); font: inherit; font-size: 13px; text-decoration: underline; padding: 4px; }
+.panel .install { display: block; width: auto; margin: 12px auto 0; padding: 7px 14px; border-radius: 999px; border: 1px dashed rgba(120, 190, 255, .5); background: transparent; color: #a9d4ff; font: inherit; font-size: 13px; font-weight: 800; }
+.newgame-panel .warn { color: #ffb4a0; font-size: 13px; margin: 0 0 6px; }
+.newgame-panel .mode-pick { margin-top: 4px; }
+.newgame-panel #newgame-go { margin-top: 16px; }

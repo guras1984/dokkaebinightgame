@@ -41,9 +41,9 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 // graphics (user's choice): phones start on 낮음 — cool, long battery, smooth. 중간/높음 only if they want it sharper.
 // New key so every phone starts on 낮음 once, even if it had stored 'normal' before.
 const GFX = {
-  low:  { fps: 30, dpr: 1, shadow: 0, label: '낮음 (기본 · 시원하고 배터리 오래)' },
+  low:  { fps: 30, dpr: 1, shadow: 0, label: '낮음' },
   mid:  { fps: 30, dpr: 1.5, shadow: 512, label: '중간' },
-  high: { fps: 60, dpr: 2, shadow: 1024, label: '높음 (선명 · 배터리 많이 씀)' },
+  high: { fps: 60, dpr: 2, shadow: 1024, label: '높음' },
 };
 let gfx = (() => { try { const g = localStorage.getItem('dokkaebi.gfx2'); return GFX[g] ? g : COARSE ? 'low' : 'high'; } catch { return COARSE ? 'low' : 'high'; } })();
 function applyGfx() {
@@ -115,7 +115,7 @@ function watchFps(dt) {
   if (gfx === 'low' || autoLowered || state !== 'playing') return;
   const slow = GFX[gfx].fps >= 60 ? 1 / 28 : 1 / 21;   // 30 fps mode: only count real drops
   slowT = dt > slow ? slowT + dt : Math.max(0, slowT - dt * 0.5);
-  if (slowT > 4) { autoLowered = true; gfx = 'low'; try { localStorage.setItem('dokkaebi.gfx2', gfx); } catch { /* ignore */ } applyGfx(); hud.toast('폰이 힘들어해서 그래픽을 낮췄다 (메뉴에서 바꿀 수 있음)', 3); }
+  if (slowT > 4) { autoLowered = true; gfx = 'low'; try { localStorage.setItem('dokkaebi.gfx2', gfx); } catch { /* ignore */ } applyGfx(); hud.toast('그래픽: 낮음', 1.6); }
 }
 
 function resize() {
@@ -190,8 +190,16 @@ function showContinue() {
     const when = t < rules.dayLength ? '낮' : t < rules.dayLength + rules.duskLength ? '해질녘' : '밤';
     b.textContent = `이어하기 · ${d.day}일째 ${when}`;
   }
-  $('start-btn').textContent = d ? '처음부터' : '첫째 날 시작';
-  $('start-btn').className = d ? 'ghost' : 'primary';
+  $('start-btn').hidden = !!d;
+  $('new-link').hidden = !d;
+}
+// new game: difficulty and start gift live in a small window, so the title stays simple
+function openNewGame() {
+  const d = readSave();
+  $('newgame-warn').hidden = !d;
+  if (d) $('newgame-warn').textContent = `⚠️ 지금 하던 ${d.day}일째 진행은 사라져요`;
+  showMode(); showGifts();
+  $('newgame-screen').hidden = false;
 }
 showContinue();
 setupInstall();
@@ -557,6 +565,7 @@ $('mp-reroll').onclick = () => { setNick(randomNick()); $('mp-nick').textContent
 const MONSTER_PIC = { dokkaebi: '👹', wisp: '🔵', elite: '👺', centipede: '🐛', fox: '🦊', shadow: '👤', bulgasari: '🐻', boss: '👑', imugi: '🐍', dragon: '🐉' };
 function showGifts() {
   const row = $('gift-row');
+  if (!row) return;   // gifts are automatic now
   const gifts = meta.gifts();
   if (!gifts.length) { row.innerHTML = ''; return; }
   row.innerHTML = '<span>시작 선물:</span>';
@@ -710,14 +719,14 @@ function startGame(save = null) {
   player.inv.wood += meta.lv('wood') * 2;
   player.inv.torch += meta.lv('torch');
   world.fire.fuel += meta.lv('fire') * 5;
-  // start gift (unlocked by achievements) and outfit
-  const gift = meta.gift && meta.gifts().includes(meta.gift) ? meta.gift : null;
-  if (gift === 'wood10') player.inv.wood += 10;
-  if (gift === 'ironAxe') player.setAxe(1);
-  if (gift === 'charm2') player.inv.charm += 2;
-  if (gift === 'traps') player.inv.trap += 3;
-  if (gift === 'armor') player.setArmor(true);
-  if (gift === 'torch3') player.inv.torch += 3;
+  // every start gift earned by achievements comes along automatically (no choosing on the title)
+  const gifts = meta.gifts();
+  if (gifts.includes('wood10')) player.inv.wood += 10;
+  if (gifts.includes('ironAxe')) player.setAxe(1);
+  if (gifts.includes('charm2')) player.inv.charm += 2;
+  if (gifts.includes('traps')) player.inv.trap += 3;
+  if (gifts.includes('armor')) player.setArmor(true);
+  if (gifts.includes('torch3')) player.inv.torch += 3;
   saveGame(); // morning of day 1 is a checkpoint too
   const intro = () => {
     hud.banner('1일째 아침', '백 일 밤을 버텨라', 2.6);
@@ -799,7 +808,7 @@ function setPaused(p) {
   if (p && state === 'playing') saveGame();
   state = p ? 'paused' : 'playing';
   $('pause-screen').hidden = !p;
-  $('quit-btn').textContent = mp ? '🚪 방 나가기' : '🏠 그만하기 (저장됨)';
+  $('quit-btn').textContent = mp ? '🚪 방 나가기' : '🏠 그만하기';
   input.clear();
 }
 
@@ -862,7 +871,7 @@ function newDay() {
   if (dog.tamed) { gain('rawmeat', 1, { x: dog.pos.x, y: 0.8, z: dog.pos.z }, 1800); setTimeout(() => hud.toast('백구가 토끼를 물어 왔다!', 2), 2400); }
   sfx('dawn');
   saveGame();
-  if (!mp) setTimeout(() => hud.toast(`💾 ${day}일째 아침 저장했어요 (쓰러져도 여기부터)`, 2.2), 4200);
+  if (!mp) setTimeout(() => hud.toast('💾 저장됨', 1.4), 4200);
   const opened = Object.entries(REGIONS).find(([id, r]) => id !== 'home' && r.unlock === day);
   showSummary(survived, lastNight, () => hud.banner(`${survived}일째 밤을 버텼다!`, opened ? `안개가 걷혔다! ${opened[1].name}이(가) 열렸다` : `꼬끼오! ${day}일째 아침`, 3));
   effects.spawn(player.pos.x, 1.2, player.pos.z, 0xffe27a, { n: 18, speed: 3, up: 5, life: 1, size: 0.14, grav: 3 });
@@ -933,7 +942,11 @@ function morningGifts() {
   if (names.length) setTimeout(() => hud.toast(`${names.join(', ')}이(가) 아침 선물을 가져왔다`, 2.6), 3200);
 }
 
-$('start-btn').onclick = () => startGame();
+$('start-btn').onclick = () => openNewGame();
+$('new-link').onclick = () => openNewGame();
+$('newgame-go').onclick = () => { $('newgame-screen').hidden = true; startGame(); };
+$('newgame-close').onclick = () => { $('newgame-screen').hidden = true; };
+$('newgame-screen').addEventListener('pointerdown', (e) => { if (e.target.id === 'newgame-screen') $('newgame-screen').hidden = true; });
 $('continue-btn').onclick = () => startGame(readSave());
 $('again-btn').onclick = () => startGame();
 $('retry-btn').onclick = () => startGame(readSave());
