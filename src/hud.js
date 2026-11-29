@@ -45,9 +45,18 @@ export class Hud {
       const pic = ['skewer', 'fish', 'fishc', 'jangseung', 'trap', 'hut', 'tower', 'wall', 'gate', 'watch', 'firetower', 'cannon', 'tar', 'cracker', 'lumber', 'quarry'].includes(id) ? `<span class="emoji-icon">${EMOJI[id]}</span>` : `<span class="item-icon ${id}"></span>`;
       b.innerHTML = `${pic}<b>0</b><small>${ITEMS[id].name}</small>`;
       b.hidden = true;
-      // on release (click), so swiping the row sideways doesn't use an item
-      b.addEventListener('pointerdown', (e) => e.stopPropagation());
-      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this.input.pressed.add('item:' + id); this.bump(b); });
+      // works with any finger (also while the other thumb is on the stick — browsers send no "click" for a 2nd finger):
+      // use it when the finger lifts, unless it slid sideways to scroll the row
+      let downX = 0, downId = null;
+      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); downX = e.clientX; downId = e.pointerId; });
+      b.addEventListener('pointerup', (e) => {
+        if (e.pointerId !== downId) return;
+        downId = null;
+        if (Math.abs(e.clientX - downX) > 12) return;   // that was a swipe
+        e.preventDefault(); e.stopPropagation();
+        this.input.pressed.add('item:' + id); this.bump(b);
+      });
+      b.addEventListener('pointercancel', () => { downId = null; });
       this.el.items.appendChild(b);
       this.itemBtns[id] = b;
       this.resEl[id] = b;
