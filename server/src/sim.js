@@ -110,7 +110,7 @@ export class Sim {
     };
   }
 
-  spawnMsg(m) { return { sid: m.sid, type: m.type, x: +m.pos.x.toFixed(2), z: +m.pos.z.toFixed(2), f: +(m.facing || 0).toFixed(2), hp: m.hp, max: m.maxHp, il: m.illusion ? 1 : 0, ho: m.horde ? 1 : 0 }; }
+  spawnMsg(m) { return { sid: m.sid, type: m.type, x: +m.pos.x.toFixed(2), z: +m.pos.z.toFixed(2), f: +(m.facing || 0).toFixed(2), hp: m.hp, max: m.maxHp, il: m.illusion ? 1 : 0, ho: m.horde ? 1 : 0, v: m.variant || '' }; }
 
   /** one step of the shared world. players: [{ id, pos:{x,z}, facing, dead, rolling }] */
   step(dt, players) {

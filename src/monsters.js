@@ -27,7 +27,10 @@ class Dokkaebi {
     this.type = type;
     this.T = T;
     const boss = type === 'boss';
-    const skin = boss ? 0x7a1414 : type === 'elite' ? 0x4a2a6a : type === 'ram' ? 0x6b4a2a : type === 'thrower' ? 0x4a5a6a : SKINS[variant % 3];
+    // as the nights go on, plain dokkaebi come better dressed: helmets from night 12, 청도깨비 from night 30
+    const n = diff.n || 1;
+    this.variant = diff.variant ?? (type === 'dokkaebi' ? (n >= 30 && Math.random() < 0.3 ? 'blue' : n >= 12 && Math.random() < 0.35 ? 'armored' : '') : '');
+    const skin = boss ? 0x7a1414 : type === 'elite' ? 0x4a2a6a : type === 'ram' ? 0x6b4a2a : type === 'thrower' ? 0x4a5a6a : this.variant === 'blue' ? 0x2a58c8 : SKINS[variant % 3];
     this.rig = buildCharacter({ kind: 'dokkaebi', skin, top: boss ? 0x2a1f3d : skin, pants: type === 'elite' ? 0xe0524f : boss ? 0xf1c24b : 0xf2b632, hair: boss ? 0xf1c24b : 0x1d1b2e });
     this.rig.root.scale.setScalar(0.01);
     if (type === 'ram') {
@@ -41,13 +44,26 @@ class Dokkaebi {
       this.rock.position.set(0, 2.25, 0.1); this.rock.castShadow = true;
       this.rig.root.add(this.rock);
     }
+    if (this.variant) {
+      const M = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+      const put = (parent, w, h, d, c, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+      if (this.variant === 'armored') {
+        put(this.rig.head, 0.82, 0.22, 0.82, 0x6a6f78, 0, 0.36, 0);      // iron helmet
+        put(this.rig.head, 0.12, 0.2, 0.12, 0x4a4f58, 0, 0.56, 0);
+        put(this.rig.torso, 0.86, 0.5, 0.5, 0x6a6f78, 0, 0.05, 0.02);    // chest plate
+      } else {
+        for (const sx of [-0.2, 0.2]) put(this.rig.head, 0.12, 0.28, 0.12, 0xf1c24b, sx, 0.5, 0);   // gold horns
+        put(this.rig.torso, 0.9, 0.14, 0.52, 0xf1c24b, 0, -0.28, 0);    // gold belt
+      }
+    }
     scene.add(this.rig.root);
     this.scene = scene;
     this.pos = this.rig.root.position;
     this.pos.set(x, 0, z);
     this.vel = new THREE.Vector3();
     this.knock = new THREE.Vector3();
-    this.hp = boss ? Math.round((T.hp + diff.n * 14) * (diff.bossMul || 1)) : Math.round(T.hp * diff.hpMul);
+    this.hp = boss ? Math.round((T.hp + diff.n * 14) * (diff.bossMul || 1)) : Math.round(T.hp * diff.hpMul * (this.variant === 'blue' ? 1.4 : this.variant === 'armored' ? 1.25 : 1));
+    if (this.variant === 'blue') this.beadMul = 2;
     this.slamT = 0;
     this.summonT = 8;
     this.maxHp = this.hp;

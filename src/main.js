@@ -21,6 +21,7 @@ import { setupInstall } from './install.js';
 import { Net, listRooms, createRoom, myNick, setNick, randomNick, EMOTES, SERVER as SERVER_URL, roomName } from './net.js';
 import { Friends, team } from './together.js';
 import { Cloud } from './cloud.js';
+import { Merchant } from './merchant.js';
 import { Fox } from './beasts.js';
 import { difficulty } from './config.js';
 import { PROLOGUE, campLine } from './story.js';
@@ -77,6 +78,7 @@ village.relayout();
 const minimap = new Minimap();
 const horde = new Horde();
 const siege = new Siege();
+const merchant = new Merchant(scene);
 const dog = new Dog(scene);
 const rain = new Rain(scene);
 let tonight = 'normal';
@@ -223,7 +225,7 @@ const SHOWN_STATES = new Set(['windup', 'dive', 'under', 'burst', 'breath', 'aim
 function serverMonster(sm) {
   if (bySid.has(sm.sid)) return bySid.get(sm.sid);
   const d = difficulty(Math.max(1, day));
-  const m = sm.il ? new Fox(scene, sm.x, sm.z, d, true) : monsters.create(sm.type, sm.x, sm.z, d);
+  const m = sm.il ? new Fox(scene, sm.x, sm.z, d, true) : monsters.create(sm.type, sm.x, sm.z, { ...d, variant: sm.v || '' });
   m.sid = sm.sid; m.hp = sm.hp; m.maxHp = sm.max || sm.hp; m.horde = !!sm.ho; m.facing = sm.f || 0;
   m.lastSeen = performance.now();
   monsters.list.push(m);
@@ -727,6 +729,7 @@ function startGame(save = null) {
     if (!mp) daynight.time = save.t || 0;
     if (save.pos) { player.pos.set(save.pos[0], 0, save.pos[1]); world.resolve(player.pos, 0.42); camera.snap(player.pos); }
     hud.banner(`${day}일째`, '이어서 버텨라', 2.6);
+    if (daynight.time < rules.dayLength) merchant.arrive(day, world.fire); else merchant.leave();
     return;
   }
   // 수련 start bonuses (new runs only)
@@ -743,6 +746,7 @@ function startGame(save = null) {
   if (gifts.includes('torch3')) player.inv.torch += 3;
   if (TEST_DAY && !mp) testKit(player);
   saveGame(); // morning of day 1 is a checkpoint too
+  if (daynight.time < rules.dayLength) merchant.arrive(day, world.fire); else merchant.leave();
   const intro = () => {
     hud.banner(`${day}일째 아침`, '백 일 밤을 버텨라', 2.6);
   };
@@ -886,6 +890,7 @@ function newDay() {
   if (!dog.tamed && day >= 2 && dog.state === 'gone') strayDog();
   if (dog.tamed) { gain('rawmeat', 1, { x: dog.pos.x, y: 0.8, z: dog.pos.z }, 1800); setTimeout(() => hud.toast('백구가 토끼를 물어 왔다!', 2), 2400); }
   sfx('dawn');
+  if (merchant.arrive(day, world.fire)) setTimeout(() => hud.toast('🛒 보부상이 왔다', 2), 5200);
   if (!mp && camp.dawnRepair(village.has('musoe') ? 0.5 : 0.3)) setTimeout(() => hud.toast('🔨 마을 사람들이 고쳐 놓았다', 1.8), 2600);
   saveGame();
   if (!mp) setTimeout(() => hud.toast('💾 저장됨', 1.4), 4200);
@@ -963,6 +968,8 @@ $('start-btn').onclick = () => openNewGame();
 $('new-link').onclick = () => openNewGame();
 $('newgame-go').onclick = () => { $('newgame-screen').hidden = true; startGame(); };
 $('newgame-close').onclick = () => { $('newgame-screen').hidden = true; };
+$('shop-close').onclick = () => { $('shop-screen').hidden = true; };
+$('shop-screen').addEventListener('pointerdown', (e) => { if (e.target.id === 'shop-screen') $('shop-screen').hidden = true; });
 $('newgame-screen').addEventListener('pointerdown', (e) => { if (e.target.id === 'newgame-screen') $('newgame-screen').hidden = true; });
 $('continue-btn').onclick = () => startGame(readSave());
 $('again-btn').onclick = () => startGame();
@@ -1113,6 +1120,7 @@ function tryAction() {
     talk(v.def.rescue.map((text) => ({ who: v.def.name, role: v.def.role, text })));
     return;
   }
+  if (merchant.near(player.pos.x, player.pos.z)) { openShop(); return; }
   const npc = village.talkable(player.pos.x, player.pos.z);
   if (npc && !nearFire()) {
     npc.facing = Math.atan2(player.pos.x - npc.pos.x, player.pos.z - npc.pos.z);
@@ -1742,6 +1750,34 @@ function rockLanded(x, z) {
   if (nearMe(x, z)) sfx('rockBreak');
 }
 
+// 보부상's shop
+function openShop() {
+  const list = $('shop-list');
+  list.innerHTML = '';
+  for (const o of merchant.offers) {
+    const row = document.createElement('div');
+    row.className = 'shop-row';
+    const can = o.left > 0 && player.inv.bead >= o.cost;
+    row.innerHTML = `<span class="pic">${o.icon}</span><b>${o.name}</b><small>${o.left > 0 ? `${o.left}번 남음` : '다 팔림'}</small>`;
+    const b = document.createElement('button');
+    b.className = 'primary';
+    b.innerHTML = `<span class="res-icon bead"></span> ${o.cost}`;
+    b.disabled = !can;
+    b.onclick = () => {
+      if (o.left <= 0 || player.inv.bead < o.cost) { sfx('deny'); return; }
+      player.inv.bead -= o.cost; o.left -= 1;
+      if (o.coins) meta.addCoins(o.coins); else o.give(player);
+      sfx('craft');
+      hud.popup(`${o.icon} ${o.name}`, { x: player.pos.x, y: 2.8, z: player.pos.z }, camera.cam, 'fire big');
+      openShop();
+    };
+    row.appendChild(b);
+    list.appendChild(row);
+  }
+  $('shop-screen').hidden = false;
+  input.clear();
+}
+
 // ---------- main loop ----------
 let last = performance.now();
 let clock = 0;
@@ -1941,6 +1977,7 @@ function tick(dt) {
     gain(c.kind, c.n, { x: c.st.x, y: 0.8, z: c.st.z });
   }
   updateLobs(dt);
+  merchant.update(dt, player.pos);
   for (const h of mp ? [] : camp.springTraps(monsters.alive)) {
     effects.spawn(h.trap.x, 0.4, h.trap.z, 0xe8dcc0, { n: 10, speed: 3, up: 3, life: 0.4, size: 0.1 });
     damageMonster(h.m, 20, { fromX: h.trap.x, fromZ: h.trap.z, kb: 0.3, canCrit: false, by: '가시 덫' });
@@ -2052,6 +2089,7 @@ function tick(dt) {
   }
   if (phase === 'dusk' && !announced.dusk) {
     announced.dusk = true; sfx('gong');
+    if (merchant.here) { merchant.leave(); $('shop-screen').hidden = true; }
     if (tonight === 'siege') { hud.banner('공성의 밤!', '도깨비 대군이 온다', 3.2, 'raid'); sfx('drum'); if (!mp) siege.start(day); }
     else if (tonight === 'horde') { hud.banner('오늘 밤은 백귀야행!', '온갖 요괴가 모닥불로 몰려온다. 장작과 덫을 준비하자', 3.2, 'raid'); sfx('drum'); }
     else if (tonight !== 'normal' && tonight !== 'boss' && tonight !== 'siege') hud.banner(`오늘 밤: ${NIGHTS[tonight].name}`, NIGHTS[tonight].desc, 2.8, tonight === 'bloodmoon' ? 'raid' : '');
@@ -2173,7 +2211,7 @@ function tick(dt) {
     torch: player.torchT,
     weapon: player.weapon, weaponCount: player.weapons.length, arrows: player.inv.arrow || 0,
     weaponName: weaponLabel(player.weapon) + (player.wlv[player.weapon] ? ` +${player.wlv[player.weapon]}` : ''),
-    actionLabel: player.fishT > 0 ? '낚시 중' : downFriend() ? '살리기' : chest ? '열기' : dogNear() ? '먹이 주기' : rescuable() ? '구하기' : (village.talkable(player.pos.x, player.pos.z) && !nearFire()) ? '말 걸기' : (camp.repairable(player.pos.x, player.pos.z) && !nearFire()) ? '고치기' : (!nearFire() && upgradeHere()) ? '강화' : canFish() ? '낚시' : canDrink() ? '물 마시기' : bushNear() ? '따기' : nearFire() && player.wood > 0 ? '장작 넣기' : '베기',
+    actionLabel: player.fishT > 0 ? '낚시 중' : downFriend() ? '살리기' : chest ? '열기' : dogNear() ? '먹이 주기' : rescuable() ? '구하기' : merchant.near(player.pos.x, player.pos.z) ? '장사' : (village.talkable(player.pos.x, player.pos.z) && !nearFire()) ? '말 걸기' : (camp.repairable(player.pos.x, player.pos.z) && !nearFire()) ? '고치기' : (!nearFire() && upgradeHere()) ? '강화' : canFish() ? '낚시' : canDrink() ? '물 마시기' : bushNear() ? '따기' : nearFire() && player.wood > 0 ? '장작 넣기' : '베기',
     water: player.water, food: player.food, level: player.level, xp: player.xp, xpNeed: xpNeed(player.level),
     boss: monsters.boss && monsters.boss.alive ? monsters.boss : null,
     rollCool: player.rollCool > 0 || player.rolling, canCraft,
@@ -2193,7 +2231,7 @@ camera.snap(player.pos);
 requestAnimationFrame(frame);
 
 // debug handle for automated checks
-window.__game = { renderer, gfx: () => gfx,
+window.__game = { renderer, gfx: () => gfx, merchant,
   get state() { return state; }, get day() { return day; }, get mp() { return mp; }, friends, critters, eyes, village, dog, horde, meta, player, world, monsters, daynight, camera, input, tune, rules, camp, hud,
   start: startGame, setTime: (t) => { daynight.time = t; },
   /** advance the game n frames without waiting for the browser (used by automated checks) */
