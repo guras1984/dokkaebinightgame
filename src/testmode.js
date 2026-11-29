@@ -12,8 +12,16 @@ if (TEST_DAY) {
   P.removeItem = function (k) { return ri.call(this, map(k)); };
 }
 
-/** what a test run starts with: enough to build a small fort straight away */
+// test runs never run out: whatever is spent comes straight back
+const FULL = {
+  wood: 999, stone: 999, bead: 999,
+  wall: 20, gate: 4, fence: 20, watch: 4, firetower: 4, cannon: 3, tar: 6, cracker: 8, trap: 8, jangseung: 4, lantern: 4,
+  charm: 9, torch: 9, herb: 9, meat: 9, arrow: 99,
+};
 export function testKit(player) {
-  Object.assign(player.inv, { wood: 80, stone: 80, bead: 60, wall: 12, gate: 1, firetower: 2, cannon: 1, tar: 3, cracker: 4, trap: 4, charm: 3, meat: 4 });
+  topUp(player);
   player.setAxe(1);
+}
+export function topUp(player) {
+  for (const [k, n] of Object.entries(FULL)) if ((player.inv[k] || 0) < n) player.inv[k] = n;
 }

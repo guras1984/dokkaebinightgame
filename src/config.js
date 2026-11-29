@@ -66,7 +66,7 @@ export const rules = {
   dawnHeal: 30,         // hp restored each morning
   regrowShare: 0.6,     // share of felled trees / mined rocks that come back each morning
   rockHp: 4,
-  stonePerRock: 2,
+  stonePerRock: 3,     // was 2: walls, towers and upgrades eat a lot of stone
   fireLevels: [100, 140, 185],   // max fuel per campfire level
   herbHeal: 40,
   charmRadius: 7.5,

@@ -1,4 +1,4 @@
-import { TEST_DAY, testKit } from './testmode.js';   // first: may switch storage to the test save
+import { TEST_DAY, testKit, topUp } from './testmode.js';   // first: may switch storage to the test save
 import * as THREE from 'three';
 import { rules, tune } from './config.js';
 import { Input } from './input.js';
@@ -1691,7 +1691,7 @@ function siegeBeat(ev, wave) {
     player.stats.sieges = (player.stats.sieges || 0) + 1;
     meta.bump('sieges'); meta.addCoins(6); checkAch();
     gain('bead', 12, { x: player.pos.x, y: 1.4, z: player.pos.z }, 300);
-    gain('stone', 6, { x: player.pos.x, y: 1.4, z: player.pos.z }, 600);
+    gain('stone', 10, { x: player.pos.x, y: 1.4, z: player.pos.z }, 600);
   }
 }
 const rockGeo = new THREE.DodecahedronGeometry(0.26, 0);
@@ -1751,6 +1751,7 @@ function frame(now) {
 
 function tick(dt) {
   clock += dt;
+  if (TEST_DAY && state === 'playing' && !mp) topUp(player);
   const nowS = clock;
   input.update();
 
