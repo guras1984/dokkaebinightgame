@@ -124,7 +124,7 @@ export class Sim {
       this.monsters.banishAll();
       this.horde.reset(); this.siege.reset();
       // dawn: what the night broke gets patched up a little
-      if (this.camp.dawnRepair(0.25)) {
+      if (this.camp.dawnRepair(0.35)) {
         for (const st of this.camp.structs) this.out.push({ t: 'supd', s: this.structMsg(st) });
         this.out.push({ t: 'fx', k: 'repair' });
       }

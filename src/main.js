@@ -743,7 +743,7 @@ function startGame(save = null) {
   if (TEST_DAY && !mp) testKit(player);
   saveGame(); // morning of day 1 is a checkpoint too
   const intro = () => {
-    hud.banner('1일째 아침', '백 일 밤을 버텨라', 2.6);
+    hud.banner(`${day}일째 아침`, '백 일 밤을 버텨라', 2.6);
   };
   if (!store.get('dokkaebi.prologue') && params.get('skipstory') !== '1') {
     store.set('dokkaebi.prologue', '1');
@@ -885,7 +885,7 @@ function newDay() {
   if (!dog.tamed && day >= 2 && dog.state === 'gone') strayDog();
   if (dog.tamed) { gain('rawmeat', 1, { x: dog.pos.x, y: 0.8, z: dog.pos.z }, 1800); setTimeout(() => hud.toast('백구가 토끼를 물어 왔다!', 2), 2400); }
   sfx('dawn');
-  if (!mp && camp.dawnRepair(village.has('musoe') ? 0.35 : 0.15)) setTimeout(() => hud.toast('🔨 마을 사람들이 고쳐 놓았다', 1.8), 2600);
+  if (!mp && camp.dawnRepair(village.has('musoe') ? 0.5 : 0.3)) setTimeout(() => hud.toast('🔨 마을 사람들이 고쳐 놓았다', 1.8), 2600);
   saveGame();
   if (!mp) setTimeout(() => hud.toast('💾 저장됨', 1.4), 4200);
   const opened = Object.entries(REGIONS).find(([id, r]) => id !== 'home' && r.unlock === day);
@@ -1751,6 +1751,7 @@ function frame(now) {
 
 function tick(dt) {
   clock += dt;
+  camera.zoom += (input.zoom - camera.zoom) * Math.min(1, dt * 12);
   if (TEST_DAY && state === 'playing' && !mp) topUp(player);
   const nowS = clock;
   input.update();
@@ -1925,6 +1926,11 @@ function tick(dt) {
     for (const h of cb.hits) damageMonster(h.m, h.dmg, { fromX: cb.trap.x, fromZ: cb.trap.z, kb: 1.4, canCrit: false, by: '폭죽 함정' });
   }
   if (!mp) camp.wearTar(monsters.alive);
+  // 벌목장 · 채석장: stock grows in daylight (each player collects their own share, also when together)
+  camp.produce(dt, darkness < 0.3);
+  for (const c of camp.collect(player.pos.x, player.pos.z)) {
+    gain(c.kind, c.n, { x: c.st.x, y: 0.8, z: c.st.z });
+  }
   updateLobs(dt);
   for (const h of mp ? [] : camp.springTraps(monsters.alive)) {
     effects.spawn(h.trap.x, 0.4, h.trap.z, 0xe8dcc0, { n: 10, speed: 3, up: 3, life: 0.4, size: 0.1 });
@@ -2203,7 +2209,7 @@ for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEv
   let lastEnd = 0;
   document.addEventListener('touchend', (e) => {
     const now = Date.now();
-    if (now - lastEnd < 320 && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) e.preventDefault();   // 2nd tap of a double-tap
+    if (now - lastEnd < 320 && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !(e.target.closest && e.target.closest('button'))) e.preventDefault();   // 2nd tap of a double-tap (buttons keep fast taps)
     lastEnd = now;
   }, { passive: false });
   const vp = document.querySelector('meta[name=viewport]');

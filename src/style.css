@@ -275,14 +275,18 @@ html, body {
 .big-btn.drink { background: linear-gradient(180deg, #bfe8ff, #4fa8ff); color: #0d2a52; }
 .big-btn.open { background: linear-gradient(180deg, #fff2a8, #f1c24b); }
 
+/* one row only: swipe sideways for more, so a full bag never covers the screen */
 #item-bar {
   position: absolute; right: calc(18px + var(--safe-r)); bottom: calc(126px + var(--safe-b));
-  display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 8px; max-width: 248px;
-  pointer-events: none; min-width: 10px; min-height: 10px;
+  display: flex; flex-wrap: nowrap; gap: 6px; max-width: min(292px, calc(100vw - 150px));
+  overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto;
+  touch-action: pan-x; padding: 2px 0;
 }
+#item-bar::-webkit-scrollbar { display: none; }
+#item-bar:empty, #item-bar:not(:has(.item-btn:not([hidden]))) { pointer-events: none; }
 .item-btn {
-  pointer-events: auto; position: relative; width: 56px; height: 60px; border-radius: 14px; border: 1px solid var(--panel-line);
-  background: var(--panel); color: var(--ink); font-family: inherit; display: grid; place-items: center; padding: 4px 0 2px; touch-action: none;
+  flex: 0 0 auto; pointer-events: auto; position: relative; width: 54px; height: 58px; border-radius: 14px; border: 1px solid var(--panel-line);
+  background: var(--panel); color: var(--ink); font-family: inherit; display: grid; place-items: center; padding: 4px 0 2px; touch-action: pan-x;
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }
 .item-btn b { position: absolute; right: 5px; top: 3px; font-size: 13px; }

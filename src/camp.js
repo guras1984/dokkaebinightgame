@@ -20,6 +20,8 @@ export const STRUCT = {
   cannon:    { name: '총통', hp: 260, max: 2, pad: 0.9, repair: { stone: 2 } },
   tar:       { name: '끈끈이 함정', hp: 10, max: 6, pad: 0.6, repair: { wood: 1 } },
   cracker:   { name: '폭죽 함정', hp: 1, max: 6, pad: 0.3, repair: { wood: 1 } },
+  lumber:    { name: '벌목장', hp: 160, max: 3, pad: 1.0, repair: { wood: 2 }, makes: 'wood', every: 6, cap: 15 },
+  quarry:    { name: '채석장', hp: 200, max: 3, pad: 1.0, repair: { stone: 1, wood: 1 }, makes: 'stone', every: 9, cap: 10 },
 };
 /** 강화: wood → stone → iron (more health, different look) */
 export const TIERS = [
@@ -29,7 +31,7 @@ export const TIERS = [
   { name: '금', mul: 3.8, cost: { stone: 6, bead: 6 } },
 ];
 export const MAX_TIER = TIERS.length - 1;
-export const UPGRADABLE = ['fence', 'wall', 'gate', 'watch', 'firetower', 'cannon'];
+export const UPGRADABLE = ['fence', 'wall', 'gate', 'watch', 'firetower', 'cannon', 'lumber', 'quarry'];
 export class Camp {
   constructor(scene, world) {
     this.scene = scene;
@@ -302,6 +304,32 @@ export class Camp {
       for (const [cx, cz] of [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15], [0, 0]]) add(new THREE.CylinderGeometry(0.1, 0.1, 0.5, 8), m.red, cx, 0.33, cz);
       add(B(0.04, 0.2, 0.04), m.ink, 0, 0.66, 0);
       st.cracker = true;
+    } else if (kind === 'lumber' || kind === 'quarry') {
+      // 벌목장 / 채석장: a little yard; its pile grows during the day
+      g.rotation.y = facing;
+      add(B(2.0, 0.08, 1.6), m.woodDark, 0, 0.04, 0);
+      if (kind === 'lumber') {
+        for (const sx of [-0.7, 0.7]) { add(B(0.12, 0.7, 0.12), m.wood, sx, 0.35, -0.5); add(B(0.12, 0.7, 0.12), m.wood, sx, 0.35, 0.5); add(B(0.12, 0.12, 1.1), m.wood, sx, 0.7, 0); }
+        const saw = add(B(0.9, 0.18, 0.03), lam(0xc8c8d0), 0, 1.05, 0); saw.rotation.z = 0.3;
+      } else {
+        add(B(0.9, 0.7, 0.8), m.stoneDark, -0.4, 0.35, -0.2);
+        add(B(0.6, 0.45, 0.6), m.stone, 0.45, 0.22, -0.3);
+        const pick = add(B(0.06, 0.9, 0.06), m.wood, 0.5, 0.6, 0.45); pick.rotation.z = 0.6;
+        add(B(0.5, 0.08, 0.08), lam(0x8a8a92), 0.72, 0.98, 0.45).rotation.z = 0.6;
+      }
+      // the pile: pieces appear one by one as stock builds up
+      st.pile = [];
+      for (let i = 0; i < 10; i++) {
+        const px = -0.55 + (i % 4) * 0.36, pz = 0.55 - Math.floor(i / 4) * 0.02, py = 0.14 + Math.floor(i / 4) * 0.2;
+        const piece = kind === 'lumber'
+          ? add(new THREE.CylinderGeometry(0.09, 0.09, 0.7, 6), m.wood, px, py, pz)
+          : add(B(0.24, 0.2, 0.24), m.stone, px, py, pz);
+        if (kind === 'lumber') piece.rotation.z = Math.PI / 2;
+        piece.visible = false;
+        st.pile.push(piece);
+      }
+      st.makes = STRUCT[kind].makes; st.stock = 0; st.prodT = 0;
+      cols.push({ x, z, r: 0.9 });
     } else if (kind === 'tower') {
       for (let k = 0; k < 5; k++) add(B(0.8 - k * 0.13, 0.24, 0.7 - k * 0.11), k % 2 ? m.stone : m.stoneDark, 0, 0.12 + k * 0.24, 0).rotation.y = k * 0.7 + facing;
       add(B(0.16, 0.16, 0.16), m.stone, 0, 1.32, 0);
@@ -459,6 +487,30 @@ export class Camp {
       }
       if (s.hp <= 0) this.destroy(s);
     }
+  }
+
+  /** 벌목장 · 채석장: during the day stock builds up (faster when upgraded); returns nothing — the game collects */
+  produce(dt, day) {
+    for (const s of this.structs) {
+      if (!s.makes) continue;
+      const D = STRUCT[s.kind], boost = 1 + 0.5 * (s.tier || 0), cap = Math.round(D.cap * boost);
+      if (day && s.stock < cap) {
+        s.prodT += dt * boost;
+        while (s.prodT >= D.every && s.stock < cap) { s.prodT -= D.every; s.stock += 1; }
+      }
+      const shown = Math.ceil((s.stock / cap) * s.pile.length);
+      for (let i = 0; i < s.pile.length; i++) s.pile[i].visible = i < shown;
+    }
+  }
+
+  /** the player walks up to a yard: take what's piled. returns [{ st, kind, n }] */
+  collect(x, z) {
+    const out = [];
+    for (const s of this.structs) {
+      if (!s.makes || s.stock <= 0) continue;
+      if (Math.hypot(s.x - x, s.z - z) < 2.2) { out.push({ st: s, kind: s.makes, n: s.stock }); s.stock = 0; }
+    }
+    return out;
   }
 
   /** dawn: the village patches up what the night broke (more with the blacksmith). returns how many were mended */

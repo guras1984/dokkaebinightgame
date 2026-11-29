@@ -29,15 +29,54 @@ export class Input {
     this.zone = document.getElementById('stick-zone');
     this.stickEl = document.getElementById('stick');
     this.knob = document.getElementById('stick-knob');
-    this.zone.addEventListener('pointerdown', (e) => this.stickDown(e));
-    addEventListener('pointermove', (e) => this.stickMove(e));
-    addEventListener('pointerup', (e) => this.stickUp(e));
-    addEventListener('pointercancel', (e) => this.stickUp(e));
+    // two fingers on the game screen = zoom the camera (one finger stays the joystick); mouse wheel on computers
+    this.zoom = (() => { try { const z = parseFloat(localStorage.getItem('dokkaebi.zoom')); return z >= 0.7 && z <= 1.8 ? z : 1; } catch { return 1; } })();
+    this.pts = new Map();
+    this.pinch = null;
+    this.zone.addEventListener('pointerdown', (e) => {
+      this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pts.size >= 2) {
+        if (this.stick.id !== null) this.stickUp({ pointerId: this.stick.id });
+        this.pinch = { d0: this.pinchDist(), z0: this.zoom };
+        e.preventDefault();
+        return;
+      }
+      this.stickDown(e);
+    });
+    addEventListener('pointermove', (e) => {
+      if (this.pts.has(e.pointerId)) this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pinch && this.pts.size >= 2) { this.setZoom(this.pinch.z0 * this.pinch.d0 / Math.max(20, this.pinchDist())); return; }
+      this.stickMove(e);
+    });
+    // a finger anywhere on the game (not on a button) also counts toward a pinch — labels and text included
+    const view = document.getElementById('view');
+    addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' || this.pts.has(e.pointerId)) return;
+      if (e.target.closest && e.target.closest('button, a, input, .gbtn, #item-bar, .panel, .screen:not([hidden])')) return;
+      this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pts.size >= 2) {
+        if (this.stick.id !== null) this.stickUp({ pointerId: this.stick.id });
+        this.pinch = { d0: this.pinchDist(), z0: this.zoom };
+      }
+    }, true);
+    const up = (e) => {
+      this.pts.delete(e.pointerId);
+      if (this.pinch && this.pts.size < 2) { this.pinch = null; this.saveZoom(); }
+      this.stickUp(e);
+    };
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+    const wheel = (e) => { e.preventDefault(); this.setZoom(this.zoom * (1 + Math.sign(e.deltaY) * 0.08)); this.saveZoom(); };
+    for (const el of [view, this.zone]) if (el) el.addEventListener('wheel', wheel, { passive: false });
 
     this.bindButton('btn-action', 'action', true);
     this.bindButton('btn-roll', 'roll', false);
     this.bindButton('btn-weapon', 'weapon', false);
   }
+
+  pinchDist() { const [a, b] = [...this.pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }
+  setZoom(z) { this.zoom = Math.max(0.7, Math.min(1.8, z)); }
+  saveZoom() { try { localStorage.setItem('dokkaebi.zoom', this.zoom.toFixed(2)); } catch { /* ignore */ } }
 
   static isTouchDevice() {
     return matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -81,7 +120,7 @@ export class Input {
   }
 
   stickDown(e) {
-    if (this.stick.id !== null) return;
+    if (this.stick.id !== null || this.pinch) return;
     e.preventDefault();
     this.stick.id = e.pointerId;
     this.stick.ox = e.clientX; this.stick.oy = e.clientY;

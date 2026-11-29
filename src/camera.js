@@ -8,6 +8,7 @@ export class QuarterCamera {
     this.target = new THREE.Vector3();
     this.look = new THREE.Vector3();
     this.shake = 0;
+    this.zoom = 1;   // pinch / wheel: 0.7 (close) … 1.8 (far)
     // screen-space → world basis on the ground plane
     this.forward = new THREE.Vector3(-1, 0, -1).normalize();
     this.right = new THREE.Vector3(1, 0, -1).normalize();
@@ -40,7 +41,7 @@ export class QuarterCamera {
   place() {
     // portrait screens see less horizontally → pull back a bit
     const a = this.cam.aspect;
-    const dist = tune.camDistance * (a < 1 ? Math.min(2.0, Math.pow(1 / a, 0.75)) : 1);
+    const dist = tune.camDistance * (a < 1 ? Math.min(2.0, Math.pow(1 / a, 0.75)) : 1) * this.zoom;
     const p = THREE.MathUtils.degToRad(tune.camPitch);
     const h = Math.sin(p) * dist, flat = Math.cos(p) * dist;
     const back = this.forward.clone().multiplyScalar(-flat);

@@ -24,6 +24,8 @@ export const ITEMS = {
   cannon:  { name: '총통', use: true, hint: '앞에 설치' },
   tar:     { name: '끈끈이 함정', use: true, hint: '앞에 설치' },
   cracker: { name: '폭죽 함정', use: true, hint: '앞에 설치' },
+  lumber:  { name: '벌목장', use: true, hint: '앞에 설치' },
+  quarry:  { name: '채석장', use: true, hint: '앞에 설치' },
   fence:   { name: '울타리', use: true, hint: '앞에 설치' },
   torch:   { name: '횃불', use: true, hint: '들고 다니는 빛' },
   skewer:  { name: '고기 꼬치', use: true, hint: '배고픔 많이 + 체력' },
@@ -31,12 +33,12 @@ export const ITEMS = {
   fishc:   { name: '생선 구이', use: true, hint: '배고픔 + 목마름' },
   arrow:   { name: '화살' },
 };
-export const USE_ORDER = ['berry', 'meat', 'skewer', 'fish', 'fishc', 'rawmeat', 'herb', 'charm', 'torch', 'lantern', 'fence', 'well', 'jangseung', 'trap', 'tar', 'cracker', 'hut', 'tower', 'wall', 'gate', 'watch', 'firetower', 'cannon'];
+export const USE_ORDER = ['berry', 'meat', 'skewer', 'fish', 'fishc', 'rawmeat', 'herb', 'charm', 'torch', 'lantern', 'fence', 'well', 'jangseung', 'trap', 'tar', 'cracker', 'hut', 'tower', 'wall', 'gate', 'watch', 'firetower', 'cannon', 'lumber', 'quarry'];
 /** items that get placed in front of you */
-export const PLACEABLE = ['lantern', 'fence', 'well', 'jangseung', 'trap', 'hut', 'tower', 'wall', 'gate', 'watch', 'firetower', 'cannon', 'tar', 'cracker'];
+export const PLACEABLE = ['lantern', 'fence', 'well', 'jangseung', 'trap', 'hut', 'tower', 'wall', 'gate', 'watch', 'firetower', 'cannon', 'tar', 'cracker', 'lumber', 'quarry'];
 
 export function emptyInventory() {
-  return { wood: 0, stone: 0, bead: 0, berry: 0, meat: 0, rawmeat: 0, herb: 0, charm: 0, lantern: 0, fence: 0, well: 0, torch: 0, arrow: 0, jangseung: 0, trap: 0, hut: 0, tower: 0, skewer: 0, fish: 0, fishc: 0, wall: 0, gate: 0, watch: 0, firetower: 0, cannon: 0, tar: 0, cracker: 0 };
+  return { wood: 0, stone: 0, bead: 0, berry: 0, meat: 0, rawmeat: 0, herb: 0, charm: 0, lantern: 0, fence: 0, well: 0, torch: 0, arrow: 0, jangseung: 0, trap: 0, hut: 0, tower: 0, skewer: 0, fish: 0, fishc: 0, wall: 0, gate: 0, watch: 0, firetower: 0, cannon: 0, tar: 0, cracker: 0, lumber: 0, quarry: 0 };
 }
 
 /**
@@ -61,9 +63,11 @@ export const RECIPES = [
   { id: 'charm', cat: 'tool', icon: 'charm', name: '부적', desc: '주변 도깨비를 한 번에 쫓아낸다', cost: { bead: 2, wood: 1 }, gives: 'charm', show: () => true },
   // 짓기
   { id: 'fence', cat: 'build', icon: 'fence', name: '울타리 ×2', desc: '길을 막는 벽 (튼튼함 60)', cost: { wood: 3 }, gives: 'fence', amount: 2, show: () => true },
-  { id: 'wall', cat: 'build', icon: 'wall', name: '돌담 ×2', desc: '튼튼한 벽 (220). 나란히 놓으면 이어진다', cost: { stone: 6 }, gives: 'wall', amount: 2, show: () => true },
+  { id: 'wall', cat: 'build', icon: 'wall', name: '돌담 ×2', desc: '튼튼한 벽 (220). 나란히 놓으면 이어진다', cost: { stone: 4 }, gives: 'wall', amount: 2, show: () => true },
   { id: 'gate', cat: 'build', icon: 'gate', name: '성문', desc: '나는 지나가고 도깨비는 막는 문', cost: { wood: 4, stone: 4 }, gives: 'gate', show: () => true },
   { id: 'watch', cat: 'build', icon: 'watch', name: '망루', desc: '밤에 다가오는 요괴에게 화살을 쏜다', cost: { wood: 10, stone: 4, bead: 2 }, gives: 'watch', show: () => true },
+  { id: 'lumber', cat: 'build', icon: 'lumber', name: '벌목장', desc: '낮에 나무가 저절로 쌓인다', cost: { wood: 4, bead: 8 }, gives: 'lumber', show: () => true },
+  { id: 'quarry', cat: 'build', icon: 'quarry', name: '채석장', desc: '낮에 돌이 저절로 쌓인다', cost: { wood: 4, bead: 10 }, gives: 'quarry', show: () => true },
   { id: 'firetower', cat: 'build', icon: 'firetower', name: '불화살탑', desc: '불화살, 옆에 있는 요괴도 함께', cost: { wood: 8, stone: 8, bead: 4 }, gives: 'firetower', show: () => true },
   { id: 'cannon', cat: 'build', icon: 'cannon', name: '총통', desc: '느리지만 멀리, 크게 터진다', cost: { wood: 4, stone: 12, bead: 6 }, gives: 'cannon', show: () => true, lock: (s) => (!s.musoe ? '대장장이 무쇠를 구하면' : null) },
   { id: 'tar', cat: 'build', icon: 'tar', name: '끈끈이 함정', desc: '밟으면 아주 느려진다', cost: { wood: 3, bead: 1 }, gives: 'tar', show: () => true },

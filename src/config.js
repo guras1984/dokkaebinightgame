@@ -123,6 +123,6 @@ export const MONSTER_TYPES = {
   boss:     { hp: 260, damage: 30, speed: 2.4, windup: 1.0, scale: 2.4, radius: 1.1, reach: 2.8, hitReach: 3.4, beads: 10 },
   wisp:     { hp: 10, damage: 12, speed: 5.4, scale: 1, radius: 0.35, beads: 1 },
   // 공성의 밤: they come for the buildings, not for you
-  ram:      { hp: 110, damage: 8, speed: 2.3, windup: 1.0, scale: 1.25, radius: 0.7, reach: 1.6, hitReach: 2.2, beads: 4, structDmg: 70 },
-  thrower:  { hp: 40, damage: 14, speed: 2.8, windup: 1.3, scale: 1.05, radius: 0.5, reach: 8, hitReach: 1.4, beads: 3, structDmg: 28 },
+  ram:      { hp: 110, damage: 8, speed: 2.3, windup: 1.0, scale: 1.25, radius: 0.7, reach: 1.6, hitReach: 2.2, beads: 4, structDmg: 50 },
+  thrower:  { hp: 40, damage: 14, speed: 2.8, windup: 1.3, scale: 1.05, radius: 0.5, reach: 8, hitReach: 1.4, beads: 3, structDmg: 20 },
 };
