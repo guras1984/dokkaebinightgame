@@ -1,3 +1,4 @@
+import { TEST_DAY, testKit } from './testmode.js';   // first: may switch storage to the test save
 import * as THREE from 'three';
 import { rules, tune } from './config.js';
 import { Input } from './input.js';
@@ -96,7 +97,7 @@ $('cloud-btn').onclick = () => cloud.open();
 $('cloud-close').onclick = () => cloud.close();
 $('cloud-logout').onclick = () => cloud.logout();
 $('cloud-screen').addEventListener('pointerdown', (e) => { if (e.target.id === 'cloud-screen' && $('cloud-ask').hidden) cloud.close(); });
-cloud.init();
+if (!TEST_DAY) cloud.init();   // test runs never sync to the account
 
 // expanding gold ring for the talisman blast
 const blast = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: 0xffd65a, transparent: true, opacity: 0, depthWrite: false }));
@@ -557,7 +558,7 @@ async function showRooms(tab = mpTab) {
 $('together-btn').onclick = () => { unlock(); showRooms('list'); };
 // the button only shows when the room server answers (so nobody sees a broken button)
 $('together-btn').hidden = true;
-fetch(SERVER_URL + '/', { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j && j.ok) $('together-btn').hidden = false; }).catch(() => {});
+fetch(SERVER_URL + '/', { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j && j.ok && !TEST_DAY) $('together-btn').hidden = false; }).catch(() => {});
 $('mp-close').onclick = () => { $('mp-screen').hidden = true; };
 $('mp-screen').addEventListener('pointerdown', (e) => { if (e.target.id === 'mp-screen') $('mp-screen').hidden = true; });
 $('mp-reroll').onclick = () => { setNick(randomNick()); $('mp-nick').textContent = myNick(); };
@@ -673,7 +674,7 @@ function startGame(save = null) {
   monsters.reset();
   camp.reset();
   // every new run gets its own island; a saved run rebuilds the same one
-  day = mp ? mpClock().day : save ? save.day : parseInt(params.get('day') || '1', 10);
+  day = mp ? mpClock().day : save ? save.day : parseInt(params.get('day') || TEST_DAY || '1', 10);
   world.day = day;
   world.generate(mp ? mp.seed : save && save.seed ? save.seed : (Math.random() * 1e9) >>> 0);
   village.relayout();
@@ -739,6 +740,7 @@ function startGame(save = null) {
   if (gifts.includes('traps')) player.inv.trap += 3;
   if (gifts.includes('armor')) player.setArmor(true);
   if (gifts.includes('torch3')) player.inv.torch += 3;
+  if (TEST_DAY && !mp) testKit(player);
   saveGame(); // morning of day 1 is a checkpoint too
   const intro = () => {
     hud.banner('1일째 아침', '백 일 밤을 버텨라', 2.6);
@@ -986,6 +988,10 @@ $('quit-btn').onclick = () => {
 };
 // on ttuk.pages.dev the game sits in /dokkaebi/: show the way back to the game list
 if (/\/dokkaebi\/?$/.test(location.pathname)) $('home-link').hidden = false;
+if (TEST_DAY) {
+  const h = document.querySelector('#title-screen h1');
+  if (h) h.insertAdjacentHTML('afterend', `<p class="test-mark">테스트 · ${TEST_DAY}일째부터</p>`);
+}
 // phone back button: back once → pause (saved); back again → leave like any app.
 // Browsers only honour history entries made right after a tap, so the guard entry is (re)made on taps while in the game.
 function backGuard() { if (state !== 'title' && !(history.state && history.state.g === 1)) history.pushState({ g: 1 }, ''); }

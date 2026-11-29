@@ -656,3 +656,4 @@ html, body {
 .newgame-panel .warn { color: #ffb4a0; font-size: 13px; margin: 0 0 6px; }
 .newgame-panel .mode-pick { margin-top: 4px; }
 .newgame-panel #newgame-go { margin-top: 16px; }
+.test-mark { margin: -12px 0 10px; font-size: 13px; font-weight: 800; color: #ffb4a0; }
