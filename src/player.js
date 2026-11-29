@@ -34,7 +34,8 @@ export class Player {
     this.fishT = 0;
     this.setWeapon('axe');
     this.setAxe(0);
-    this.setArmor(false);
+    this.setArmor(0);
+    this.setHelm(0);
     this.torchT = 0;
     this.attackT = -1;          // 0..1 while swinging
     this.attackHit = false;
@@ -119,29 +120,62 @@ export class Player {
     }
     for (const [k, parts] of Object.entries(this.outfitParts)) parts.forEach((p) => { p.visible = k === id; });
     torso.material.color.setHex(id === 'redcoat' ? 0xb0303a : 0xf6f1e4);
+    if (this.helm) for (const k of ['gat', 'mask']) this.outfitParts[k].forEach((p) => { p.visible = false; });   // a helmet replaces them
   }
 
-  /** leather armour: shoulder pads + belt, takes less damage */
-  setArmor(on) {
-    this.armor = on;
-    if (!this.armorParts) {
-      const m = new THREE.MeshLambertMaterial({ color: 0x8a5a2b, flatShading: true });
-      const t = this.rig.torso;
-      this.armorParts = [
-        new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.5), m),
-        new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.5), m),
-        new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.12, 0.48), m),
-        new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.06), m),
-      ];
-      const [l, r, belt, plate] = this.armorParts;
-      l.position.set(-0.36, 0.33, 0); r.position.set(0.36, 0.33, 0);
-      belt.position.set(0, -0.3, 0); plate.position.set(0, 0.02, 0.24);
-      this.armorParts.forEach((p) => { p.castShadow = true; t.add(p); });
+  /** 갑옷 0–4: 가죽 → 쇠미늘 → 두정갑 → 금빛. Each looks different and takes off more damage. */
+  setArmor(level) {
+    this.armor = level === true ? 1 : Math.max(0, Math.min(4, level | 0));
+    const t = this.rig.torso;
+    if (this.armorGroup) { t.remove(this.armorGroup); this.armorGroup = null; }
+    if (!this.armor) return;
+    const g = new THREE.Group();
+    const M = (c, extra = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...extra });
+    const box = (w, h, d, mat, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+    const L = this.armor;
+    const main = M([0, 0x8a5a2b, 0x8a8f99, 0xa8262e, 0xe8b93a][L]);
+    const trim = M([0, 0x5a3a1c, 0x5a606a, 0xf1c24b, 0xfff0a8][L]);
+    // shoulders + belt (every level), chest piece grows with the level
+    for (const sx of [-0.36, 0.36]) box(L >= 2 ? 0.34 : 0.3, 0.16, 0.52, main, sx, 0.33, 0);
+    box(0.84, 0.12, 0.5, trim, 0, -0.3, 0);
+    if (L === 1) box(0.6, 0.4, 0.06, main, 0, 0.02, 0.24);
+    else {
+      box(0.84, 0.62, 0.5, main, 0, 0.03, 0);   // a full vest over the jeogori
+      if (L === 2) for (let r = 0; r < 3; r++) box(0.7, 0.05, 0.04, trim, 0, 0.2 - r * 0.18, 0.27);   // rows of scales
+      if (L >= 3) for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) box(0.06, 0.06, 0.04, trim, -0.27 + c * 0.18, 0.22 - r * 0.18, 0.27);   // studs
+      if (L === 4) { const glint = box(0.16, 0.16, 0.05, M(0xffffff, { emissive: 0xfff0a8, emissiveIntensity: 0.6 }), 0, 0.04, 0.29); glint.rotation.z = Math.PI / 4; }
     }
-    this.armorParts.forEach((p) => { p.visible = on; });
+    t.add(g);
+    this.armorGroup = g;
   }
+  get armorCut() { return [0, 0.35, 0.45, 0.55, 0.65][this.armor || 0]; }
 
-  get maxHp() { return rules.playerHp + this.mods.maxHp; }
+  /** 투구 0–3: 머리띠 → 쇠 투구 → 금 투구 (more health; hides the 갓/탈 while worn) */
+  setHelm(level) {
+    this.helm = Math.max(0, Math.min(3, level | 0));
+    const h = this.rig.head;
+    if (this.helmGroup) { h.remove(this.helmGroup); this.helmGroup = null; }
+    if (this.outfitParts) for (const k of ['gat', 'mask']) if (this.outfitParts[k]) this.outfitParts[k].forEach((p) => { p.visible = !this.helm && this.outfit === k; });
+    if (!this.helm) return;
+    const g = new THREE.Group();
+    const M = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+    const box = (w, hh, d, mat, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+    if (this.helm === 1) {
+      box(0.64, 0.1, 0.64, M(0xc9413a), 0, 0.12, 0);
+      box(0.1, 0.24, 0.06, M(0xc9413a), 0.12, 0.02, -0.33);
+    } else {
+      const c = this.helm === 2 ? 0x8a8f99 : 0xe8b93a, d = this.helm === 2 ? 0x5a606a : 0xfff0a8;
+      box(0.68, 0.26, 0.68, M(c), 0, 0.3, 0);
+      box(0.76, 0.06, 0.76, M(d), 0, 0.18, 0);
+      box(0.12, 0.22, 0.12, M(d), 0, 0.52, 0);
+      if (this.helm === 3) box(0.06, 0.34, 0.22, M(0xc9413a), 0, 0.74, -0.04);   // red plume
+    }
+    h.add(g);
+    this.helmGroup = g;
+  }
+  get helmHp() { return [0, 10, 25, 40][this.helm || 0]; }
+
+  get maxHp() { return rules.playerHp + this.mods.maxHp + this.helmHp; }
 
   get wood() { return this.inv.wood; }
   set wood(v) { this.inv.wood = v; }
@@ -183,7 +217,7 @@ export class Player {
 
   hurt(amount, fromX, fromZ) {
     if (this.invuln > 0 || this.rolling || this.dead) return false;
-    if (this.armor) amount = Math.round(amount * 0.65);
+    if (this.armor) amount = Math.round(amount * (1 - this.armorCut));
     this.lastDamage = amount;
     this.hp = Math.max(0, this.hp - amount);
     this.hurtT = 0;

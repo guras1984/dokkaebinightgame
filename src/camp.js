@@ -158,7 +158,8 @@ export class Camp {
     if (Math.hypot(x, z) > R) return '바다 쪽에는 지을 수 없다';
     if (this.world.nearSpring(x, z)) return '물 위에는 지을 수 없다';
     if (Math.hypot(x - this.world.fire.x, z - this.world.fire.z) < 1.8 + (kind === 'hut' ? 1.2 : 0)) return '모닥불과 너무 가깝다';
-    if (this.world.colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + D.pad)) return '자리가 막혀 있다';
+    const line = ['fence', 'wall', 'gate'].includes(kind);
+    if (this.world.colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + (line && c.line ? 0.15 : D.pad))) return '자리가 막혀 있다';
     if (this.structs.filter((s) => s.kind === kind).length >= D.max) return `${D.name}은(는) ${D.max}개까지`;
     return null;
   }
@@ -207,9 +208,10 @@ export class Camp {
         add(B(0.16, 0.95, 0.16), m.fence, px, 0.47, 0);
         add(B(0.1, 0.12, 0.1), m.fence, px, 1.0, 0).rotation.y = Math.PI / 4;
       }
-      for (const py of [0.35, 0.7]) add(B(1.45, 0.12, 0.08), m.fence, 0, py, 0);
+      for (const py of [0.35, 0.7]) add(B(1.5, 0.12, 0.08), m.fence, 0, py, 0);
+      for (const px of [-0.75, 0.75]) add(B(0.18, 1.0, 0.18), m.fence, px, 0.5, 0);
       const ax = Math.cos(facing), az = -Math.sin(facing);
-      for (const o of [-0.4, 0.4]) cols.push({ x: x + ax * o, z: z + az * o, r: 0.42 });
+      for (const o of [-0.5, 0, 0.5]) cols.push({ x: x + ax * o, z: z + az * o, r: 0.34, line: true });
     } else if (kind === 'jangseung') {
       g.rotation.y = facing + Math.PI;
       add(B(0.5, 2.3, 0.5), m.jang, 0, 1.15, 0);
@@ -252,6 +254,8 @@ export class Camp {
           add(B(0.52, 0.42, 0.5), (i + j) % 2 ? m.stone : m.stoneDark, -0.53 + j * 0.53, 0.21 + i * 0.42, (i % 2) * 0.03);
         }
         add(B(len + 0.06, 0.12, 0.6), m.stoneDark, 0, 1.32, 0);
+        // end posts: where two walls meet (straight, 45° or a right angle) the posts overlap and close the corner
+        for (const sx of [-len / 2, len / 2]) { add(B(0.64, 1.5, 0.64), m.stoneDark, sx, 0.75, 0); add(B(0.72, 0.1, 0.72), m.stone, sx, 1.52, 0); }
       } else {
         for (const sx of [-0.72, 0.72]) add(B(0.28, 1.7, 0.5), m.stoneDark, sx, 0.85, 0);
         add(B(len + 0.2, 0.22, 0.56), m.woodDark, 0, 1.72, 0);
@@ -263,7 +267,7 @@ export class Camp {
         st.open = 0;
       }
       const ax = Math.cos(facing), az = -Math.sin(facing);
-      for (const o of [-0.55, 0, 0.55]) cols.push({ x: x + ax * o, z: z + az * o, r: 0.34, gate: kind === 'gate' });
+      for (const o of kind === 'wall' ? [-0.8, -0.4, 0, 0.4, 0.8] : [-0.55, 0, 0.55]) cols.push({ x: x + ax * o, z: z + az * o, r: 0.34, gate: kind === 'gate', line: true });
     } else if (kind === 'watch') {
       // watchtower: four legs, a platform, a roof; shoots arrows at night
       for (const [lx, lz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) add(B(0.16, 2.6, 0.16), m.fence, lx, 1.3, lz);

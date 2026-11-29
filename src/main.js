@@ -176,7 +176,7 @@ function saveGame() {
   if (mp) return;   // together always starts fresh from day 1; only solo play is saved
   setTimeout(() => cloud.changed(), 0);
   store.set(SAVE_KEY, JSON.stringify({
-    v: 1, day, mode, t: +daynight.time.toFixed(1), pos: [+player.pos.x.toFixed(2), +player.pos.z.toFixed(2)], seed: world.seed, explored: minimap.serialize(), inv: player.inv, ironAxe: player.ironAxe, axeLevel: player.axeLevel, armor: player.armor, hp: Math.round(player.hp),
+    v: 1, day, mode, t: +daynight.time.toFixed(1), pos: [+player.pos.x.toFixed(2), +player.pos.z.toFixed(2)], seed: world.seed, explored: minimap.serialize(), inv: player.inv, ironAxe: player.ironAxe, axeLevel: player.axeLevel, armor: player.armor || 0, helm: player.helm || 0, hp: Math.round(player.hp),
     villagers: village.inCamp.map((p) => p.def.id), level: player.level, xp: player.xp, perks: player.perks || [], pearls: player.pearls || 0, dog: dog.tamed, weapons: player.weapons, wlv: player.wlv, weapon: player.weapon, sandals: !!player.sandals, rod: !!player.rod,
     water: Math.round(player.water), food: Math.round(player.food),
     fireLv: world.fire.level, fuel: Math.round(world.fire.fuel), stats: player.stats, camp: camp.serialize(),
@@ -709,7 +709,8 @@ function startGame(save = null) {
     if (save.mode) { mode = save.mode; showMode(); }
     Object.assign(player.inv, save.inv);
     player.setAxe(save.axeLevel ?? (save.ironAxe ? 1 : 0));
-    player.setArmor(!!save.armor);
+    player.setArmor(save.armor === true ? 1 : save.armor | 0);   // older saves stored true/false
+    player.setHelm(save.helm | 0);
     if (save.weapons) { player.weapons = [...save.weapons]; player.setWeapon(save.weapon || 'axe'); }
     player.wlv = { ...(save.wlv || {}) };
     player.sandals = !!save.sandals; player.rod = !!save.rod;
@@ -738,7 +739,7 @@ function startGame(save = null) {
   if (gifts.includes('ironAxe')) player.setAxe(1);
   if (gifts.includes('charm2')) player.inv.charm += 2;
   if (gifts.includes('traps')) player.inv.trap += 3;
-  if (gifts.includes('armor')) player.setArmor(true);
+  if (gifts.includes('armor')) player.setArmor(1);
   if (gifts.includes('torch3')) player.inv.torch += 3;
   if (TEST_DAY && !mp) testKit(player);
   saveGame(); // morning of day 1 is a checkpoint too
@@ -1455,10 +1456,11 @@ function craft(id) {
     player.setAxe(2);
     effects.spawn(player.pos.x, 1.4, player.pos.z, 0x9fc4ff, { n: 24, speed: 3, up: 5, life: 0.8, size: 0.12, grav: 4 });
     hud.popup('강철 도끼!', { x: player.pos.x, y: 2.8, z: player.pos.z }, camera.cam, 'fire big');
-  } else if (id === 'armor') {
-    player.setArmor(true);
-    effects.spawn(player.pos.x, 1.2, player.pos.z, 0xc98a4d, { n: 20, speed: 3, up: 4, life: 0.8, size: 0.12, grav: 4 });
-    hud.popup('가죽 갑옷!', { x: player.pos.x, y: 2.8, z: player.pos.z }, camera.cam, 'fire big');
+  } else if (/^armor[1-4]?$/.test(id) || /^helm[1-3]$/.test(id)) {
+    if (id.startsWith('helm')) { player.setHelm(+id.slice(4)); player.hp = Math.min(player.maxHp, player.hp + 15); }
+    else player.setArmor(id === 'armor' ? 1 : +id.slice(5));
+    effects.spawn(player.pos.x, 1.2, player.pos.z, [0, 0xc98a4d, 0xb0b6c0, 0xd04048, 0xf1c24b][player.armor] || 0xf1c24b, { n: 22, speed: 3, up: 4, life: 0.8, size: 0.12, grav: 4 });
+    hud.popup(`${r.name}!`, { x: player.pos.x, y: 2.8, z: player.pos.z }, camera.cam, 'fire big');
   } else if (id === 'axe') {
     player.setAxe(true);
     effects.spawn(player.pos.x, 1.4, player.pos.z, 0xeaf2ff, { n: 20, speed: 3, up: 5, life: 0.8, size: 0.12, grav: 4 });
@@ -1485,7 +1487,7 @@ function trainCard() {
 }
 const craftState = () => ({
   trainLv: trainCard(),
-  fireLevel: world.fire.level, ironAxe: player.ironAxe, axeLevel: player.axeLevel, armor: player.armor,
+  fireLevel: world.fire.level, ironAxe: player.ironAxe, axeLevel: player.axeLevel, armor: player.armor || 0, helm: player.helm || 0, day,
   musoe: village.has('musoe'), beomsu: village.has('beomsu'), sandals: !!player.sandals, rod: !!player.rod,
   nearFire: nearFire(), has: (w) => player.weapons.includes(w),
 });
@@ -1541,18 +1543,25 @@ function useItem(id) {
     let x = player.pos.x + fx * ahead, z = player.pos.z + fz * ahead;
     let facing = player.facing;
     if (['fence', 'wall', 'gate'].includes(id)) {
-      // line pieces snap to 45° and continue a nearby wall so lines join up neatly
+      // line pieces snap to 45° and join the nearest free end of another piece: straight on, a 45° bend or a right angle
       facing = Math.round(facing / (Math.PI / 4)) * (Math.PI / 4);
-      let best = null, bd = 1.3;
+      const half = (id === 'fence' ? 1.5 : 1.6) / 2;
+      const nx = Math.cos(facing), nz = -Math.sin(facing);
+      let best = null, bd = 1.6;
       for (const sgm of camp.structs) {
         if (!['fence', 'wall', 'gate'].includes(sgm.kind)) continue;
-        const ax = Math.cos(sgm.f), az = -Math.sin(sgm.f), len = sgm.kind === 'fence' ? 1.5 : 1.6;
+        const ax = Math.cos(sgm.f), az = -Math.sin(sgm.f), sh = (sgm.kind === 'fence' ? 1.5 : 1.6) / 2;
         for (const sd of [-1, 1]) {
-          const cx = sgm.x + ax * len * sd, cz = sgm.z + az * len * sd, d = Math.hypot(cx - x, cz - z);
-          if (d < bd) { bd = d; best = { x: cx, z: cz, f: sgm.f }; }
+          const ex = sgm.x + ax * sh * sd, ez = sgm.z + az * sh * sd;   // that piece's end
+          for (const k of [-1, 1]) {
+            const cx = ex + nx * half * k, cz = ez + nz * half * k;      // new piece starting at that end
+            if (Math.hypot(cx - sgm.x, cz - sgm.z) < sh * 0.9) continue; // would lie on top of it
+            const d = Math.hypot(cx - x, cz - z);
+            if (d < bd) { bd = d; best = { x: cx, z: cz }; }
+          }
         }
       }
-      if (best) { x = best.x; z = best.z; facing = best.f; }
+      if (best) { x = best.x; z = best.z; }
     }
     const why = camp.checkSpot(id, x, z);
     if (why) { hud.toast(why, 1.4); sfx('deny'); return; }
