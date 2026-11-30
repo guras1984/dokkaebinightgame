@@ -122,11 +122,19 @@ function watchFps(dt) {
   if (slowT > 4) { autoLowered = true; gfx = 'low'; try { localStorage.setItem('dokkaebi.gfx2', gfx); } catch { /* ignore */ } applyGfx(); hud.toast('그래픽: 낮음', 1.6); }
 }
 
+const upright = () => innerHeight > innerWidth && matchMedia('(pointer: coarse)').matches;
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
   camera.resize(innerWidth, innerHeight);
 }
-addEventListener('resize', resize);
+// iPhones report the new size a moment after turning: measure again shortly after
+addEventListener('orientationchange', () => { for (const ms of [120, 400, 900]) setTimeout(resize, ms); });
+if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(resize, 60));
+addEventListener('resize', () => {
+  resize();
+  // turned upright mid-game: hold the game while the "turn your phone" card is up (solo only — friends keep playing)
+  if (upright() && state === 'playing' && !mp) setPaused(true);
+});
 resize();
 
 // ---------- game state ----------
