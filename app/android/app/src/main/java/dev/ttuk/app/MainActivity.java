@@ -1,6 +1,9 @@
 package dev.ttuk.app;
 
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.webkit.WebView;
+import com.getcapacitor.WebViewListener;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -21,6 +24,11 @@ public class MainActivity extends BridgeActivity {
         // the game draws edge to edge: don't leave room for bars or the camera hole
         View root = findViewById(android.R.id.content);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> { v.setPadding(0, 0, 0, 0); return WindowInsetsCompat.CONSUMED; });
+        // the game picker stands upright; a game turns the phone sideways
+        if (getBridge() != null) getBridge().addWebViewListener(new WebViewListener() {
+            @Override public void onPageStarted(WebView view) { orientFor(view.getUrl()); }
+            @Override public void onPageCommitVisible(WebView view, String url) { orientFor(url); }
+        });
         if (getBridge() != null) {
             View web = getBridge().getWebView();
             ViewCompat.setOnApplyWindowInsetsListener(web, (v, insets) -> { v.setPadding(0, 0, 0, 0); return WindowInsetsCompat.CONSUMED; });
@@ -52,6 +60,15 @@ public class MainActivity extends BridgeActivity {
         WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         c.hide(WindowInsetsCompat.Type.systemBars());
         c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    }
+
+    private void orientFor(String url) {
+        if (url == null) return;
+        Uri u = Uri.parse(url);
+        String path = u.getPath() == null ? "/" : u.getPath();
+        boolean home = path.equals("/") || path.startsWith("/app");
+        int want = home ? ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        if (getRequestedOrientation() != want) runOnUiThread(() -> setRequestedOrientation(want));
     }
 
     /** ttuk://login#login=<token> → open the game page with the session (Google sign-in happens in the real browser) */

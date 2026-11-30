@@ -12,12 +12,12 @@
     ]
   },
   "android": {
-    "appendUserAgent": "TtukApp/1",
+    "appendUserAgent": "TtukApp/2",
     "backgroundColor": "#0d1430",
     "adjustMarginsForEdgeToEdge": "disable"
   },
   "ios": {
-    "appendUserAgent": "TtukApp/1",
+    "appendUserAgent": "TtukApp/2",
     "contentInset": "never",
     "backgroundColor": "#0d1430"
   },
