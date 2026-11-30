@@ -1004,6 +1004,7 @@ $('quit-btn').onclick = () => {
 };
 // on ttuk.pages.dev the game sits in /dokkaebi/: show the way back to the game list
 if (/\/dokkaebi\/?$/.test(location.pathname)) $('home-link').hidden = false;
+if (/TtukApp/.test(navigator.userAgent)) $('home-link').href = '../app/';   // inside the 뚝 app: back to its game picker
 if (TEST_DAY) {
   const h = document.querySelector('#title-screen h1');
   if (h) h.insertAdjacentHTML('afterend', `<p class="test-mark">테스트 · ${TEST_DAY}일째부터</p>`);

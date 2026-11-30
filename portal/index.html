@@ -81,6 +81,9 @@
     .news b { color: #e07a10; margin-right: 6px; }
     .howto { padding: 14px 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); font-size: 14px; line-height: 1.7; color: var(--dim); }
     .howto b { color: var(--ink); }
+    .in-app .web-only { display: none !important; }
+    .get-apk { display: inline-block; margin-top: 14px; padding: 9px 16px; border-radius: 8px; background: #3a2a1a; color: #fff8ea; font-weight: 800; font-size: 14px; text-decoration: none; }
+    .get-apk[hidden] { display: none; }
     footer { text-align: center; margin-top: 30px; font-size: 12px; color: #a8957a; }
     @media (max-width: 480px) {
       .logo { font-size: 54px; }
@@ -94,7 +97,9 @@
   <main>
     <header>
       <div class="logo">뚝<small>TTUK · 뚝딱 만든 게임들</small></div>
-      <p class="tagline">도깨비 방망이를 휘두르면 게임이 <b>뚝딱!</b><br />한 번 눌러 바로 하고, 마음에 들면 홈 화면에 설치하세요.</p>
+      <a id="get-apk" class="get-apk" href="./ttuk.apk" hidden>📱 안드로이드 앱 받기</a>
+      <a id="app-update" class="get-apk" href="./ttuk.apk" hidden>새 앱 버전 받기</a>
+      <p class="tagline">도깨비 방망이를 휘두르면 게임이 <b>뚝딱!</b><span class="web-only"><br />한 번 눌러 바로 하고, 마음에 들면 홈 화면에 설치하세요.</span></p>
     </header>
 
     <h2>지금 할 수 있는 게임</h2>
@@ -122,8 +127,8 @@
       <li><b>도깨비 밤</b>돌담·성문·망루, 건물 강화, 엽전으로 수련하기가 생겼어요.</li>
     </ul>
 
-    <h2>설치하는 법</h2>
-    <div class="howto">
+    <h2 class="web-only">설치하는 법</h2>
+    <div class="howto web-only">
       <b>안드로이드</b>: 게임을 열고 화면을 한 번 누르면 "앱 설치" 창이 떠요 → <b>설치</b><br />
       <b>아이폰</b>: Safari로 게임을 열고 아래 <b>공유 버튼</b> → <b>홈 화면에 추가</b><br />
       카카오톡으로 받은 링크는 자동으로 기본 브라우저에서 열려요.
@@ -151,6 +156,12 @@
     <footer>뚝 · ttuk.pages.dev · <a href="./privacy.html" style="color:inherit">개인정보처리방침</a> · <a href="./terms.html" style="color:inherit">이용약관</a></footer>
   </main>
   <script>
+    // inside the 뚝 app: no "install" talk
+    const APP = (navigator.userAgent.match(/TtukApp\/(\d+)/) || [])[1];
+    if (APP) document.documentElement.classList.add('in-app');
+    // Android browser: offer the app. Inside an older app: offer the new one.
+    else if (/Android/.test(navigator.userAgent)) document.getElementById('get-apk').hidden = false;
+    if (APP) fetch('./app.json', { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j.android > +APP) document.getElementById('app-update').hidden = false; }).catch(() => {});
     const SERVER = 'https://dokkaebi-night.dokkaebi-night-server.workers.dev';
     const $ = (id) => document.getElementById(id);
     const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -9,6 +9,7 @@ const inApp = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everyt
 const standalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
 
 export function setupInstall() {
+  if (/TtukApp/.test(navigator.userAgent)) return; // inside the 뚝 app: already installed, nothing to offer
   const $ = (id) => document.getElementById(id);
   if (standalone()) return; // already an app: nothing to show
   const here = location.href.split('#')[0];

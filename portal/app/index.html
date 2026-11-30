@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="theme-color" content="#f4f6fb" />
+  <title>뚝</title>
+  <link rel="icon" type="image/png" href="../icon-192.png" />
+  <style>
+    :root { --bg: #f4f6fb; --ink: #1d2330; --dim: #6b7385; --line: #e3e7ef; --card: #ffffff; --accent: #ff8a1f; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+    body {
+      background: var(--bg); color: var(--ink); font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      padding: max(10px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+      overflow-x: hidden;
+    }
+    /* top bar: logo left, me on the right */
+    .top { display: flex; align-items: center; justify-content: space-between; height: 48px; }
+    .logo { font-size: 26px; font-weight: 900; color: var(--accent); }
+    .me { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; }
+    .me .av { width: 32px; height: 32px; border-radius: 50%; background: #ffd27a; display: grid; place-items: center; font-size: 18px; }
+    .me small { color: var(--dim); font-weight: 700; }
+    h2 { font-size: 17px; margin: 14px 0 10px; }
+    /* a row of games, sideways like a shelf */
+    .shelf { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; padding-bottom: 6px; }
+    .shelf::-webkit-scrollbar { display: none; }
+    a.tile, .tile.soon { flex: 0 0 auto; width: 168px; text-decoration: none; color: var(--ink); }
+    .thumb { width: 168px; height: 168px; border-radius: 12px; overflow: hidden; background: #dfe4ee; display: grid; place-items: center; }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .12s; }
+    a.tile:active .thumb img { transform: scale(.95); }
+    .tile b { display: block; margin-top: 7px; font-size: 15px; }
+    .tile small { display: block; margin-top: 2px; color: var(--dim); font-size: 12px; font-weight: 700; }
+    .tile small .on { color: #2e9a4a; }
+    .soon .thumb { font-size: 40px; color: var(--dim); }
+    .soon b, .soon small { color: var(--dim); }
+    #update { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 9px 16px; border-radius: 8px; background: var(--ink); color: #fff; font-weight: 800; font-size: 14px; text-decoration: none; }
+    #update[hidden] { display: none; }
+    @media (max-height: 380px) { a.tile, .tile.soon, .thumb { width: 140px; } .thumb { height: 140px; } h2 { margin: 8px 0 8px; } }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <span class="logo">뚝</span>
+    <span class="me"><span class="av">🙂</span><span id="nick">손님</span></span>
+  </div>
+
+  <h2>게임</h2>
+  <div class="shelf">
+    <a class="tile" href="../dokkaebi/">
+      <div class="thumb"><img src="../dokkaebi.png" alt="" /></div>
+      <b>도깨비 밤</b>
+      <small id="dk-meta">생존 · 같이 하기</small>
+    </a>
+    <div class="tile soon">
+      <div class="thumb">🎁</div>
+      <b>곧 나와요</b>
+      <small>새 게임</small>
+    </div>
+  </div>
+
+  <a id="update" href="../ttuk.apk" hidden>새 버전 받기</a>
+
+  <script>
+    // the 뚝 app's home: pick a game. Shows your nickname, how many are playing together right now,
+    // and (in an older Android app) that a newer app is out.
+    try { const n = localStorage.getItem('dokkaebi.nick'); if (n) document.getElementById('nick').textContent = n; } catch { /* private mode */ }
+    fetch('https://dokkaebi-night.dokkaebi-night-server.workers.dev/rooms', { cache: 'no-store' }).then((r) => r.json()).then((j) => {
+      const n = (j.rooms || []).reduce((a, r) => a + (r.n || 0), 0);
+      if (n) document.getElementById('dk-meta').innerHTML = `<span class="on">● ${n}명</span> 같이 하는 중`;
+    }).catch(() => {});
+    const v = (navigator.userAgent.match(/TtukApp\/(\d+)/) || [])[1];
+    if (v && /Android/.test(navigator.userAgent)) fetch('../app.json', { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j.android > +v) document.getElementById('update').hidden = false; }).catch(() => {});
+  </script>
+</body>
+</html>

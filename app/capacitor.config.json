@@ -1,0 +1,29 @@
+{
+  "appId": "dev.ttuk.app",
+  "appName": "뚝",
+  "webDir": "www",
+  "server": {
+    "url": "https://ttuk.pages.dev/app/",
+    "androidScheme": "https",
+    "allowNavigation": [
+      "ttuk.pages.dev",
+      "*.ttuk.pages.dev",
+      "dokkaebi-night.dokkaebi-night-server.workers.dev"
+    ]
+  },
+  "android": {
+    "appendUserAgent": "TtukApp/1",
+    "backgroundColor": "#0d1430",
+    "adjustMarginsForEdgeToEdge": "disable"
+  },
+  "ios": {
+    "appendUserAgent": "TtukApp/1",
+    "contentInset": "never",
+    "backgroundColor": "#0d1430"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "disable"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+node_modules
+android/app/build
+android/.gradle
+android/build
+android/capacitor-cordova-android-plugins/build
+android/local.properties
