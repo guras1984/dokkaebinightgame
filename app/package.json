@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "뚝 앱: ttuk.pages.dev를 전체 화면으로 여는 껍데기. 게임 내용은 사이트에서 바로 받아 오므로 한 번 설치하면 계속 최신.",
   "scripts": {
-    "apk": "npx cap sync android && cd android && ./gradlew assembleDebug"
+    "apk": "npx cap sync android && cd android && ./gradlew assembleRelease"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",

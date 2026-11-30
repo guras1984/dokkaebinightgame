@@ -9,6 +9,6 @@ mkdirSync('pages/site', { recursive: true });
 cpSync('portal', 'pages/site', { recursive: true });
 cpSync('dist', 'pages/site/dokkaebi', { recursive: true });
 // the 뚝 Android app (built with: cd app && npm run apk)
-const APK = 'app/android/app/build/outputs/apk/debug/app-debug.apk';
+const APK = 'app/android/app/build/outputs/apk/release/app-release.apk';
 if (existsSync(APK)) cpSync(APK, 'pages/site/ttuk.apk');
 console.log('site ready: portal + /dokkaebi');

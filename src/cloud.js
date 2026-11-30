@@ -131,6 +131,15 @@ export class Cloud {
   renderButton() {
     const box = $('cloud-google');
     box.innerHTML = '';
+    if (window.TtukNative) {
+      // Google refuses sign-in inside an app's web view: do it in Chrome, the app gets the session back
+      const b = document.createElement('button');
+      b.className = 'primary';
+      b.textContent = '구글로 로그인';
+      b.onclick = () => window.TtukNative.openExternal('https://ttuk.pages.dev/login?app=1');
+      box.appendChild(b);
+      return;
+    }
     if (this.dev) { const a = document.createElement('a'); a.href = '/auth/dev?who=a'; a.className = 'primary-link'; a.textContent = '개발용 로그인'; box.appendChild(a); }
     if (!this.clientId) return;
     const draw = () => {

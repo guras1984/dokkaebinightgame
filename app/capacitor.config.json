@@ -9,15 +9,16 @@
       "ttuk.pages.dev",
       "*.ttuk.pages.dev",
       "dokkaebi-night.dokkaebi-night-server.workers.dev"
-    ]
+    ],
+    "errorPath": "index.html"
   },
   "android": {
-    "appendUserAgent": "TtukApp/2",
+    "appendUserAgent": "TtukApp/3",
     "backgroundColor": "#0d1430",
     "adjustMarginsForEdgeToEdge": "disable"
   },
   "ios": {
-    "appendUserAgent": "TtukApp/2",
+    "appendUserAgent": "TtukApp/3",
     "contentInset": "never",
     "backgroundColor": "#0d1430"
   },

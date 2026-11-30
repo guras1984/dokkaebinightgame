@@ -2,6 +2,7 @@ package dev.ttuk.app;
 
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import com.getcapacitor.WebViewListener;
 import android.net.Uri;
@@ -29,6 +30,13 @@ public class MainActivity extends BridgeActivity {
             @Override public void onPageStarted(WebView view) { orientFor(view.getUrl()); }
             @Override public void onPageCommitVisible(WebView view, String url) { orientFor(url); }
         });
+        // TtukNative.openExternal(url): open one of our own pages in Chrome (used for Google sign-in)
+        if (getBridge() != null) getBridge().getWebView().addJavascriptInterface(new Object() {
+            @JavascriptInterface public void openExternal(String url) {
+                if (url == null || !url.startsWith("https://ttuk.pages.dev/")) return;
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            }
+        }, "TtukNative");
         if (getBridge() != null) {
             View web = getBridge().getWebView();
             ViewCompat.setOnApplyWindowInsetsListener(web, (v, insets) -> { v.setPadding(0, 0, 0, 0); return WindowInsetsCompat.CONSUMED; });
@@ -66,7 +74,8 @@ public class MainActivity extends BridgeActivity {
         if (url == null) return;
         Uri u = Uri.parse(url);
         String path = u.getPath() == null ? "/" : u.getPath();
-        boolean home = path.equals("/") || path.startsWith("/app");
+        // the picker, the site root and the app's own pages (offline screen) stand upright; games go sideways
+        boolean home = path.equals("/") || path.startsWith("/app") || !"ttuk.pages.dev".equals(u.getHost());
         int want = home ? ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
         if (getRequestedOrientation() != want) runOnUiThread(() -> setRequestedOrientation(want));
     }
@@ -78,6 +87,7 @@ public class MainActivity extends BridgeActivity {
         if (!"ttuk".equals(u.getScheme())) return;
         String frag = u.getEncodedFragment();
         if (frag == null || getBridge() == null) return;
-        getBridge().getWebView().loadUrl("https://ttuk.pages.dev/dokkaebi/#" + frag);
+        // a fresh load (not just a #change on the same page), so the game reads the session at start
+        getBridge().getWebView().loadUrl("https://ttuk.pages.dev/dokkaebi/?login=" + System.currentTimeMillis() + "#" + frag);
     }
 }
